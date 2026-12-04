@@ -1900,9 +1900,6 @@ Then run all three complaints through the app again. On the Mac, all three repli
 The same pattern as the demo. The test fails first, then passes after your change. Your fix may differ from the instructor's.
 </details>
 
-
-Looking through the draft against the source, it matches well overall. Let me check details carefully.
-
 **Acceptance check.** You saw the test fail, then pass after your change.
 
 **If it goes wrong.** The test passes before any change. Your model happened to answer in English, so the test has nothing to catch yet. Keep it, and try MH-C06.
