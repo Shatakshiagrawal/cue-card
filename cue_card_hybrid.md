@@ -855,8 +855,6 @@ From the end of the Problem part to the end of the day. You take MH-C03 through 
 7. Compare the workflow and the app on one complaint, and write a short note on what each makes easy and what each hides.
 8. Tell the finished auction app apart from what you build this month.
 
-The draft looks accurate and complete against the source. Output it as-is:
-
 ---
 title: Agenda  Local Models Workflows and Coding Agents
 description: Agenda for the session, labs 1 through 4, debrief and finished app showcase
