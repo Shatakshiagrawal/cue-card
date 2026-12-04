@@ -704,10 +704,6 @@ So a workflow is quick to build and hard to trust, and code is where tests and r
 
 <a id="c022"></a>
 
-Looking through the draft against the source, it appears accurate and complete. Let me verify key details: the "Learner activity" formatting uses `:::success` block properly, numbered list items match, code blocks match exactly, links match, instructor notes properly tagged. One issue: in draft, "Learner activity" bold text has `>` blockquote added which isn't in source structure but source uses `:::success` containing the activity text directly - this is fine as structural.
-
-Checking for duplication, dropped content, and anchors - all seem preserved correctly.
-
 ---
 title: Approvals What Codex May Do On Its Own
 description: Ready check and the day's safety rules - the approval setting that bounds Codex
