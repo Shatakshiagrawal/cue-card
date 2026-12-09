@@ -1,0 +1,2491 @@
+
+---
+title: Plan, Build and Break Bids and the Race Condition
+description: Detailed lecture cue cards covering the week revision, database design, race conditions, Zod validation, Playwright testing, and building Part 2 in slices.
+duration: 4320
+card_type: cue_card
+---
+
+
+- Revise the week and set the day's question. Can two people win the same item? See where bids will live, how two bids collide and how a grill turns your decisions into a plan. Then build Part 2 with Codex and try to break it.
+
+<a id="c001"></a>
+
+## <span style="color: skyblue;">Prerequisites</span>
+
+- **From Tuesday, Class 4.** An eval is a set of test cases with a pass rule. A unit test checks one piece of code, and an end-to-end test uses the whole app the way a person does. A passing test proves only what it checks.
+- **From Class 5, the last class.** Codex's approval modes and what the sandbox does and does not stop, a stranger's note hidden in a file, keeping real keys out of a project, and only made-up personal data in AI tools. Grilling, `GRILL.md` and vertical slices, by name.
+- **From last Saturday, Class 3.** The Codex app with GPT-6.2 Sol at Medium and Approve for me, reading a diff, and AGENTS.md.
+- **From the setup page, "Get Your Laptop Build-Ready".** Docker Desktop, Node.js, VS Code, and the two copies of the course project, `~/codex-course/workshop` with Part 1 running at `localhost:5101`, and `~/codex-course/reference`, the finished app.
+
+<a id="c002"></a>
+
+## Learning outcomes
+
+**By the end of this session you will be able to do all of this.**
+
+1. State today's question and the six checks that prove the day's work is done, and explain why the bidding-war test is an eval with a pass rule.
+2. Read a schema of three tables and explain why each needs its own table, why a migration is a numbered file, and why money is stored as whole cents.
+3. Explain why an API must check every bid itself, even when the page already checks it, and read a Zod check that turns a bad bid away.
+4. Walk through two bids arriving at the same moment, explain why both pass the check, and why tests that send one bid at a time never see it.
+5. Say what a grill asks, when to take its recommendation and when to change it, and why Codex builds in slices you check one at a time.
+6. Choose Codex's settings for today and state the day's rules, with the reason for each.
+
+---
+title: Agenda
+description: Agenda for the class
+duration: 300
+card_type: cue_card
+---
+
+
+Each section answers one question, and each answer raises the next one.
+
+1. [What the week taught](#c005) (0:00-0:05, 5 min). Workbook topic · Revision of the week. *What did this week teach about checking work, and about letting an agent work on your laptop?*
+2. [Today's question, and what done means](#c009) (0:05-0:15, 10 min). Workbook topic · The problem, and what done means. *What will you build today, what could go wrong with it, and how will you know you are done?*
+3. [Where auctions and bids will live](#c011) (0:15-0:45, 30 min). Workbook topic · Databases and APIs. *Part 1 keeps its six auctions in a file. Where does Part 2 keep them, so that every browser sees the same bids, and how does it keep bad bids out?*
+4. [Two bids at the same moment](#c019) (0:45-1:10, 25 min). Workbook topic · Race conditions and end-to-end tests. *If the server reads the price, checks the bid and saves it, what happens when two bids arrive at the same moment, and what kind of test would show it?*
+5. [Decide first, then build in slices](#c025) (1:10-1:20, 10 min). Workbook topic · Spec before code. *Before Codex writes Part 2, which decisions are yours, how does it ask for them, and how do you check its work as it goes?*
+6. [Ready check, and today's rules](#c028) (1:20-1:30, 10 min). Workbook topic · Ready check and the day's rules. *Later today Codex creates a database, installs packages and writes dozens of files on your laptop. What may it do, and is your laptop ready?*
+
+Total time 90 minutes.
+
+- [Instructor preparation](#c004)
+- [References](#c031)
+
+<a id="c004"></a>
+## <span style="color: skyblue;">Instructor preparation</span>
+
+:::warning
+
+<span style="background-color: red;"> **[Note to Instructor]:** </span> **How the day runs.** This part takes the first 90 minutes. Do these steps in order.
+
+1. Revise the week.
+2. Ask the day's question.
+3. Teach the three ideas the build needs, each with a live demo.
+4. Check that every laptop is ready.
+5. Click **Solve** at the top of the page and start Lab 1 at once. You show each step first on your own screen, and the room follows.
+
+- **The one idea of the day.** A rule works only if something checks it. Come back to it in every section.
+  - A rule checked only on the web page can be skipped. So the API checks it too (section 3).
+  - A rule the API checks can still break when two bids arrive at the same moment. A test that sends one bid at a time never sees this (section 4).
+  - A decision you do not write down is made by the model for you (section 5).
+- **The example all day.** One auction and its bids. In the morning it is the NVIDIA H100 from Part 1's catalog, at $18,450. In the Solve part, learners post their own auction. Later the bidding-war test posts a new auction that ends in 20 seconds and sends bids to it.
+- **Do not teach the fix.** Section 4 shows how two bids clash and how a test catches it. It does not show how to stop it. If someone asks, say Week 3 fixes it, and the same test proves the fix.
+
+:::
+
+**Before class.**
+
+1. **Run the Solve part once on your own laptop**, in a fresh copy of the workshop project, so you know how long each slice takes there. Make the copy in a folder of its own.
+
+   ```bash
+   mkdir -p ~/codex-course/rehearsal && cd ~/codex-course/rehearsal
+   git clone https://github.com/scaler-content/auction-house-workshop.git workshop
+   cd workshop/part-1-foundation && npm install
+   ```
+
+   Add `~/codex-course/rehearsal/workshop` as a Codex project named `workshop rehearsal`, the same way learners added theirs on Day 0. Keep that copy. It is your fallback for every demo later today. Both copies use the same database and the same ports, so only one Part 1 or Part 2 can run at a time. Press `Ctrl+C` in one window before you run `npm start` in the other.
+2. **Part 1 running.** Start it in `~/codex-course/workshop/part-1-foundation` with `npm start`, and check `http://localhost:5101` opens. Section 3 reads its files.
+3. **The Zod demo for 3.5.** Make it once, in a folder of its own, so in class you only run it.
+
+   ```bash
+   mkdir -p ~/codex-course/zod-demo && cd ~/codex-course/zod-demo
+   npm init -y
+   npm pkg set type=module
+   npm install fastify zod
+   code bid-check.mjs
+   ```
+
+   Paste the code from 3.5 into `bid-check.mjs`, save it, and run `node bid-check.mjs` once.
+4. **The Playwright demo for 4.3.** Make it once, in a second folder.
+
+   ```bash
+   mkdir -p ~/codex-course/playwright-demo/tests && cd ~/codex-course/playwright-demo
+   npm init -y
+   npm install -D @playwright/test
+   code playwright.config.ts tests/catalog.spec.ts
+   ```
+
+   The last line opens both files, empty, in VS Code. Paste the test from step 1 of the 4.3 demo into `tests/catalog.spec.ts` and the settings from step 2 into `playwright.config.ts`, and save both. Then, with Part 1 running, run `npx playwright test` once in the same folder.
+5. **The grill skills.** Install them on your own laptop before class, the same way learners do in 6.2. They come from <span style="background-color: Blue;">[scaler-content/grill-skills](https://github.com/scaler-content/grill-skills)</span> on GitHub. In the Terminal app, run this line.
+
+   ```bash
+   npx skills@1.10.1 add scaler-content/grill-skills@64f4ce821e3887a36096be75587b61f8c8d7669e
+   ```
+
+   The part after `@` pins the version you rehearsed, so every laptop gets the same skills. It asks four questions. Answer them like this.
+
+   - At **Select skills to install**, press Space on `domain-modeling`, `grill-me`, `grill-with-docs` and `grilling`, then Enter.
+   - At **Installation scope**, choose **Global**.
+   - At **Which agents**, press Enter.
+   - At **Proceed with installation**, choose **Yes**. If it then offers the find-skills skill, choose **No**.
+
+   Then quit the ChatGPT app from the menu bar and open it again. In Codex, type `$grill` in the message box without sending it. Grill Me, Grilling and Grill with Docs appear, each marked Local file.
+6. **The whiteboard.** Keep one corner for the six checks from section 2 all day.
+
+**Fallbacks.** Every visual on this part works offline. If Part 1 will not start, read its files from the captures in 3.1. If the Zod or Playwright demo fails, show the captured output under it.
+
+---
+title: 1. What the week taught
+description: Revision of the week covering evals, model judges, unit/E2E tests, sandbox, secrets, and personal data.
+duration: 300
+card_type: cue_card
+---
+
+## <span style="color: skyblue;">1. What the week taught</span>
+
+*0:00-0:05 · 5 min. Workbook topic · Revision of the week*
+
+**<span style="color: violet;">What did this week teach about checking work, and about letting an agent work on your laptop?</span>**
+
+Tuesday asked how you know the Reply Helper's answers are right. The last class, Class 5, asked what an agent can reach on your laptop, and what stops it. Here are the ideas again, with what you saw.
+
+<a id="c006"></a>
+
+### 1.1 The week in eight ideas
+
+| When | The idea | What you saw in class |
+| --- | --- | --- |
+| Tuesday | An eval | Ten test cases for the Reply Helper, each with an expected answer, and one pass rule for all. The local model passed 3 of 10, then 7 of 10 after the language fix, and Claude 9 of 10 |
+| Tuesday | A model as the judge | A second model marked the replies. It agreed with you often, but only checking it against your own marks showed how often |
+| Tuesday | Unit and end-to-end tests | A unit test checks one piece of code, like Part 1's health route. An end-to-end test uses the whole app the way a person does |
+| Tuesday | A passing test | It proves only what it checks. Last Saturday's one test caught the reply language and nothing else |
+| Last class | Approval modes and the sandbox | Approve for me keeps Codex inside the project and off the internet, unless the automatic reviewer says yes. The sandbox does not stop it reading, so it could read your key's folder |
+| Last class | A note hidden in a file | A stranger's note in a README gave Codex orders. GPT-6.2 Sol refused it three times out of three, which is one guard, not a promise |
+| Last class | Secrets | A key the agent can read can leak. Only made-up keys go in a project, and a leaked key is reported to the program team at once, who turn it off |
+| Last class | Personal data | Under India's data law, a person's name and phone number are personal data. Only made-up people go into AI tools |
+
+:::info
+
+<span style="background-color: red;"> **[Ask Learners]:** </span> Tuesday's homework was to finish the Claude column of your eval sheet. What is your Claude pass rate in G12, out of 10? Anyone who also ran the five cases in the More cases tab, how did each model do on those?
+
+<details>
+<summary><b>Expected answers and common mistakes</b></summary>
+
+The instructor's run gave Claude 9 of 10. Yours may differ by a case or two, because a model's reply changes from run to run, and that is why one pass rule marks them all. On the More cases tab, compare the two models case by case, not only the totals, and look at which complaints each one failed.
+
+**Common mistake.** "Claude scored higher, so it is always right." A pass rate holds only for the cases it was measured on. Ten cases is a small sample, which is why real evals keep adding cases.
+
+</details>
+
+:::
+
+---
+title: Quiz 1.2 The week
+description: Quiz testing understanding of test pass definitions and scope.
+duration: 60
+card_type: quiz_card
+---
+
+# Question
+Codex builds bidding and reports **all six tests pass**. What does that prove?
+
+# Choices
+- [ ] `Bidding works in every situation`
+- [x] `The six things those tests check work`
+- [ ] `The code has no bugs left in it`
+- [ ] `A person has reviewed the code`
+
+---
+title: Quiz 1.2 Explanation
+description: Explanation for Quiz 1.2.
+duration: 60
+card_type: cue_card
+---
+
+## <span style="color: skyblue;">Answer and explanation</span>
+
+**Q1, B.** A test proves only what it checks. If every test sends one bid at a time, "all pass" says nothing about two bids at once, which is today's question. A and C are what "all pass" sounds like. D is a different check, done by a person.
+
+So the checks decide what you can trust. Today you build something where a missing check costs money, an auction app, and you decide the checks before Codex writes a line.
+
+---
+title: 2. Today's question, and what done means
+description: Defining the scope of the auction app, the core problem, and the six criteria for completion.
+duration: 600
+card_type: cue_card
+---
+
+## <span style="color: skyblue;">2. Today's question, and what done means</span>
+
+*0:05-0:15 · 10 min. Workbook topic · The problem, and what done means*
+
+**<span style="color: violet;">What will you build today, what could go wrong with it, and how will you know you are done?</span>**
+
+The app, the question, then the checks.
+
+### 2.1 Can two people win the same item?
+
+**The course project, a reminder.** All month the course builds one app, an online auction site for used server hardware. Here is what it does when it is finished.
+
+- A seller posts an item, with a starting price and a closing time.
+- Other people bid on it. Each bid must be at least $1 more than the current price. Every bid goes into the item's bid history, and everyone looking at the item sees it within a second, without reloading.
+- At the closing time the auction ends. The highest bidder wins, and the seller is told the item sold.
+- The winner pays on a test checkout page, which accepts only practice card numbers.
+
+The app has no sign-in. It comes with six made-up people [Synthetic], and the **Browsing as** list at the bottom of each page chooses who you are in that window. So one laptop can be the seller in one window and a bidder in another. The Part 2 you build today has ten made-up users, with the switcher at the top right, and that is expected. Under the page, a React web page sends requests to a Fastify API, and the API keeps everything in a PostgreSQL database.
+
+Class 3 showed the finished app doing all of this. This is a bidder's window from that demo, a moment after another bidder's $101.
+
+<img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/258/317/original/auction_live_theo.png?1796650404">
+
+Part 1 of the auction app is running on your laptop. It shows six pieces of used server hardware, each with a price, a seller and a bid box. But the bid box does nothing, the seller cannot post anything, and the prices are written into the code.
+
+**Today's job.** Build Part 2 with Codex. Users can post an auction and place bids, each at least $1 above the last, and everything is kept in a database. Then try to break it, with four browser windows bidding on the same auction at the same moment.
+
+**Today's question.** Can two people win the same item? On a real auction site that means two people told "you are the highest bidder" for the same thing, and a seller who can only sell it once.
+
+**Done means six checks pass by the end of the day.**
+
+1. `GRILL.md` holds the design decisions you made, in your Part 2 folder (Lab 1).
+2. Slice 1 works in the browser, auctions from the database and a user switcher, and it is committed (Lab 2).
+3. In two tabs, a bid that is too low is refused, and a good bid is accepted and shows in both tabs' bid history. Part 2 is committed (Lab 3).
+4. Playwright is set up, with a bidding-war test in the project (Lab 4).
+5. The bidding war runs and **fails**, because two bids were accepted at the same amount (Lab 5).
+6. Nobody fixed it. The bug stays, written down, for Week 3.
+
+:::warning
+
+<span style="background-color: red;"> **[Note to Instructor]:** </span> Write the six checks on the whiteboard and leave them up all day. The debrief at the end of the Solve part ticks them. Check 6 surprises people. Say it plainly. Today's job is to prove the bug is there, and Week 3 fixes it with the same test.
+
+:::
+
+:::info
+
+**Why a failing test is part of done.** A test is an eval for code, with a pass rule (Tuesday). The bidding war's rule is that no two accepted bids on one auction share an amount. If it passes today, either the app is safe or the test is too weak to tell. Seeing it fail proves it can catch the bug. When Week 3 fixes the app, the same test turning green is the evidence.
+
+:::
+
+So the build has to keep auctions and bids somewhere every browser shares. Where is that, and what shape does it take?
+
+---
+title: 3. Where auctions and bids will live
+description: Exploring database persistence, table structures, migrations, and exact money representation in cents.
+duration: 1800
+card_type: cue_card
+---
+
+## <span style="color: skyblue;">3. Where auctions and bids will live</span>
+
+*0:15-0:45 · 30 min. Workbook topic · Databases and APIs*
+
+**<span style="color: violet;">Part 1 keeps its six auctions in a file. Where does Part 2 keep them, so that every browser sees the same bids, and how does it keep bad bids out?</span>**
+
+First, what Part 1 has today.
+
+<a id="c012"></a>
+
+### 3.1 Part 1 has no tables yet
+
+Part 1 shows six auctions. Before Part 2 can save bids, find out where those six are kept today. Three files and two commands answer it.
+
+:::success
+
+<span style="background-color: red;"> **[Note to Instructor]:** </span> Open Part 1 in VS Code with `code ~/codex-course/workshop/part-1-foundation`.
+
+
+<span style="color: green;">**Step 1:**</span> Where the auctions are. Open `web/src/catalog.ts`. The six auctions are typed out by hand, in the web page's own code. Point at the type at the top, the fields every auction has, as in the first picture.
+
+   <img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/258/363/original/3-1-catalog.png?1796658057">
+<span style="color: green;">**Step 2:**</span> What the server asks the database. Open `server/src/app.ts`. The server has one route, `GET /api/health`, at line 14 in the second picture. It sends the database `SELECT 1`, which only checks that the database answers. It never reads an auction.
+
+   <img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/258/362/original/3-1-app-ts.png?1796658053">
+<span style="color: green;">**Step 3:**</span> Where new tables would come from. On the left of the same picture, open `server/migrations/`. Files that create tables go in this folder, and 3.3 shows how they run. It holds only `.gitkeep`, an empty file that keeps the folder in git. So Part 1 has never made a table of its own.
+<span style="color: green;">**Step 4:**</span> Check that the database is running. In a terminal, call the health route with `curl -s`, as in Class 4.
+
+   ```bash
+   curl -s localhost:3101/api/health
+   ```
+
+   The server replies with one line. `"db":"ok"` means the database answered.
+
+   ```text
+   {"ok":true,"db":"ok","requestId":"req-2"}
+   ```
+<span style="color: green;">**Step 5:**</span> List the tables inside the database. `docker exec` runs a command inside the database's Docker container. There `psql`, PostgreSQL's own terminal tool, opens the database `auction_part_1`, and `\dt` lists its tables.
+
+   ```bash
+   docker exec workshop-postgres-1 psql -U auction -d auction_part_1 -c '\dt'
+   ```
+
+   It lists one table, `schema_migrations`, and no auctions.
+
+   ```text
+                 List of relations
+    Schema |       Name        | Type  |  Owner
+   --------+-------------------+-------+---------
+    public | schema_migrations | table | auction
+   (1 row)
+   ```
+
+**Fallback.** If either command fails, show the outputs under steps 4 and 5. They were captured from Part 1 on a Mac.
+
+:::
+
+So the database is running, but it is empty. Its one table, `schema_migrations`, is where Part 1 notes which files from `server/migrations/` have run, and none have. The six auctions live only in `catalog.ts`. That file is part of the web page, so every browser that opens the page gets its own copy.
+
+:::info
+
+**Why the auctions cannot stay in a file.** Suppose a bidder bids $101 in their browser. Only that browser's copy of the auction changes. Another bidder's browser still shows the old price. For two bidders to see the same bids, every bid must be saved in one shared place that every browser reads. Part 1 already runs that place, PostgreSQL in Docker, and uses it only for the health check.
+
+:::
+
+So Part 2 keeps its auctions and bids in PostgreSQL, in tables of its own. Which tables does it need?
+
+<a id="c013"></a>
+
+### 3.2 Three tables, and the columns that join them
+
+In a database, a **table** is like a sheet in a spreadsheet. Each **row** is one thing, a user or a bid, and each **column** is one fact about it. A **schema** is the list of tables and their columns. Here is the schema Codex wrote for Part 2 in the run behind later today. Your column names may differ, the shape will not.
+
+<img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/258/207/original/d1_three_tables.png?1796634175">
+
+Each auction is known by its **slug**, the code at the end of its address, and each user by an `id`. Read the picture from right to left. A bid belongs to one auction, so it holds that auction's slug in `auction_slug`. An auction belongs to the user who posted it, so it holds `seller_id`. A column that points at a row in another table is called a **foreign key**. The database refuses a bid whose auction does not exist.
+
+:::info
+
+**Why three tables and not one.** An auction can have many bids, and a user can post and bid many times. If every bid row also held the auction's title and the seller's name, a title would be copied into every bid. Change it once and the copies disagree. With three tables, each fact is written once, and `seller_id`, `bidder_id` and `auction_slug` join them.
+
+:::
+
+Try it here. The seller renames one auction. Click **Rename**, then click **Update** on each red row in the one-table layout.
+
+<iframe src="https://ai-foundations-with-coding-agents.vercel.app/c899f9c2-e209-48b3-8c8b-4b4195213879/" width="100%" height="704" style="border:0" loading="lazy"></iframe>
+
+Interactive visual, <span style="background-color: Blue;">[Rename one auction](https://ai-foundations-with-coding-agents.vercel.app/c899f9c2-e209-48b3-8c8b-4b4195213879/)</span> (opens on its own page).
+
+*Example bids. Names and columns from the run's Part 2 database.*
+
+In one table, a rename needs one write per bid, and every write that is missed leaves bidders seeing two titles for one auction. In three tables it is one write, because each bid finds the title through `auction_slug`.
+
+:::warning
+
+<span style="background-color: red;"> **[Note to Instructor]:** </span> Point at the three tables in the picture above. Ask which table a new bid adds a row to (bids), and which tables it reads to check the bid (the auction's opening price and the bids already placed). Section 4 needs both answers.
+
+:::
+
+<a id="c014"></a>
+
+### 3.3 A migration, the same change on every laptop
+
+Something has to create those tables, on your laptop, on your neighbour's and on the course's copy. Part 1 already has the program that does it, `server/src/migrate.ts`. Here is what it does, in order.
+
+1. It makes a table `schema_migrations`, if it is not there yet. That is the one table you saw in 3.1.
+2. It lists the `.sql` files in `server/migrations/` and sorts them by name.
+3. It runs each file that is not yet listed in `schema_migrations`, then adds its name there.
+
+A **migration** is one of those files. It holds SQL, the language a database understands, such as `CREATE TABLE bids (...)`. It is numbered, like `001_catalog.sql`, and never edited once it has run. A later change is a new file, `002_...`.
+
+Part 1 has no migration files yet, so its runner has nothing to run. Later today Codex writes Part 2's first one.
+
+:::info
+
+**Why migrations are numbered files.** Every laptop starts with an empty database. Tables typed in by hand drift apart, and code that works on one laptop fails on the next. Numbered files run in the same order everywhere, and `schema_migrations` records which have run, so a second run changes nothing. Everything else is built on the migration, so read it first in each slice.
+
+:::
+
+That first migration also says what kind of value each column holds, such as text, a whole number or a date. For a title the choice is easy. For a price like $980.10 it is not. Should the database keep it as 980.10?
+
+<a id="c015"></a>
+
+### 3.4 Money as whole cents
+
+The obvious answer is a number with a decimal point, the way a price is written. Try it. Say a seller posts Part 1's cooling loop at $980.10, and the first bid adds $1.20. Watch what the computer gets.
+
+:::success
+
+<span style="background-color: red;"> **[Note to Instructor]:** </span> Run these in a terminal. `node -p` runs one line of JavaScript and prints the answer.
+
+```bash
+node -p "980.10 + 1.20"
+node -p "(980.10 + 1.20) === 981.30"
+node -p "98010 + 120"
+```
+
+<details>
+<summary><b>Expected result</b></summary>
+
+```text
+981.3000000000001
+false
+98130
+```
+
+</details>
+
+**Fallback.** Show the output above, captured on a Mac with Node.js 26.
+
+:::
+
+The first answer is a tiny bit wrong, so the check "is it equal to 981.30" says false. The third line does the same sum in cents, 98,010 cents plus 120 cents, and it is exact.
+
+:::info
+
+**Why money is stored as whole cents.** JavaScript keeps every number in binary, and most decimal fractions have no exact binary form, the way one third has no exact decimal form (0.333...). So 980.10 is held very slightly off, and sums drift, as the demo showed. <span style="background-color: Blue;">[PostgreSQL's documentation](https://www.postgresql.org/docs/current/datatype-numeric.html)</span> calls its floating-point types "inexact" and says to use `numeric`, an exact decimal type, for money. Part 2 takes the other exact route, whole numbers of cents, so the page, the server and the database all add whole numbers. It stores $980.10 as 98010 in a column named `..._cents`, and the page turns it back into dollars only when it shows it.
+
+:::
+
+**The bidder never sees cents.** Cents are only how the number is stored. The page converts at both ends, so what a bidder sees and pays does not change.
+
+- When someone types **980.10** in a price or bid box, the page multiplies by 100 and sends **98010** to the server.
+- When the page shows a price, it divides by 100, so the stored **98010** shows as **$980.10**.
+
+Here are two converters a Part 2 page can use, run on this price and the next one.
+
+```text
+typed 980.10 -> sent 98010
+typed 981.30 -> sent 98130
+stored 98010 -> shown $980.10
+stored 98130 -> shown $981.30
+```
+
+So a bid of $980.10 costs $980.10, never $98,010. That mistake happens only if one end forgets to convert, and then the page shows a price a hundred times too big. So when you read a diff that touches money later today, check both ends. Dollars become cents when they are sent, and cents become dollars when they are shown.
+
+**At most two decimal places.** A cent is the smallest amount in dollars, so there is nothing smaller to store. One decimal place is fine, and the page refuses a third.
+
+```text
+typed 980.1 -> sent 98010
+typed 980.105 -> sent null
+```
+
+`null` means the page sends nothing, and the page asks the seller to fix the price, with a message such as "Enter a valid starting price with no more than two decimal places."
+
+A PostgreSQL `integer` column holds up to 2,147,483,647, which is about $21 million in cents. That is enough for one auction of server hardware.
+
+So every bid should reach the server as a whole number of cents. But a request can skip the page, and nothing yet stops it sending half a cent, a negative amount or no amount at all. Where is that stopped?
+
+<a id="c016"></a>
+
+### 3.5 The API checks every bid
+
+The first answer is the page. Part 2's bid box will refuse a bad amount. That is not enough. Anyone can send a request to the server without the page, with `curl`, as in 3.1, or from an old tab that still shows yesterday's price. So the server's route checks every bid itself.
+
+Two libraries do this work. **Fastify** is the library Part 1's server is built with. Each address the server answers is a **route**, a method and a path with a function that runs when a request for it arrives. `GET /api/health` in 3.1 is one. Part 2 adds `POST /api/auctions/:slug/bids`, which receives every bid. **Zod** is a library that describes what a piece of data must look like and turns away anything else. You write the rule once, and the route checks each request's data against it before it does anything else.
+
+:::success
+
+<span style="background-color: red;"> **[Note to Instructor]:** </span> In `~/codex-course/zod-demo`, the folder you made in step 3 of [Instructor preparation](#c004), open `bid-check.mjs` and read it with the room. Then run it.
+
+```js
+import Fastify from 'fastify';
+import { z } from 'zod';
+
+// The rule for the body of a bid: a whole number of cents, above zero.
+const BidBody = z.object({
+  amountCents: z.int().positive(),
+});
+
+const app = Fastify();
+app.post('/api/auctions/:slug/bids', async (request, reply) => {
+  const result = BidBody.safeParse(request.body);
+  if (!result.success) {
+    return reply.code(400).send({ error: result.error.issues[0].message });
+  }
+  return reply.code(201).send({ accepted: result.data.amountCents });
+});
+
+for (const body of [{ amountCents: 10100 }, { amountCents: 101.5 }, { amountCents: -500 }, { amountCents: '10100' }, {}]) {
+  const res = await app.inject({ method: 'POST', url: '/api/auctions/h100/bids', payload: body });
+  console.log(JSON.stringify(body).padEnd(24), res.statusCode, res.body);
+}
+```
+
+- `z.object({ amountCents: z.int().positive() })` is the rule. The body must have `amountCents`, a whole number above zero.
+- `safeParse` checks the body against the rule and says whether it passed, without crashing the server.
+- `app.inject` sends five test requests to the route without opening a real port.
+
+```bash
+cd ~/codex-course/zod-demo && node bid-check.mjs
+```
+
+<details>
+<summary><b>Expected result</b></summary>
+
+One line per request, the body, the status code and the reply.
+
+```text
+{"amountCents":10100}    201 {"accepted":10100}
+{"amountCents":101.5}    400 {"error":"Invalid input: expected int, received number"}
+{"amountCents":-500}     400 {"error":"Too small: expected number to be >0"}
+{"amountCents":"10100"}  400 {"error":"Invalid input: expected number, received string"}
+{}                       400 {"error":"Invalid input: expected number, received undefined"}
+```
+
+</details>
+
+**Fallback.** Show the output above, captured on a Mac with Fastify 5.12 and Zod 4.6.
+
+:::
+
+Status **201** means "created", the bid got in. **400** means "your request is wrong", and the reply says why. Half a cent, a negative bid, a number sent as text and a missing amount are all turned away before any database is touched.
+
+:::info
+
+**Why the server checks, even if the page does.** The page's check is a quick message for the person typing. The server's check is the one that holds, because every request passes the server and only some pass the page. The course project's root `AGENTS.md` asks Codex to "validate inputs at system boundaries" for this reason. Look for this check in the bid route later today.
+
+:::
+
+This check knows only the bid. "At least $1 more than the current price" needs the current price, which only the database knows. So the route has to read it first. That is the next question.
+
+---
+title: Quiz 3.6 Where the rules live
+description: Quiz testing price comparison behavior with decimal fractions vs cents.
+duration: 60
+card_type: quiz_card
+---
+
+# Question
+A route keeps prices in decimal dollars and accepts a bid only if `bid >= price + 1`. The auction is at $127.04, and a bidder sends exactly $128.04. What happens?
+
+# Choices
+- [ ] `Accepted, since $128.04 is exactly $1 more`
+- [x] `Refused, since 127.04 + 1 is a tiny bit over 128.04`
+- [ ] `Refused, since the database rounds it down to $128`
+- [ ] `Accepted, since the page has already checked it`
+
+---
+title: Quiz 3.6 Explanation
+description: Explanation for Quiz 3.6.
+duration: 60
+card_type: cue_card
+---
+
+## <span style="color: skyblue;">Answer and explanation</span>
+
+**Q1, B.** In binary, `127.04 + 1` comes out as `128.04000000000002`, the same drift as 980.10 + 1.20 in the demo. So `128.04 >= 128.04000000000002` is false, and a fair bid is refused. In whole cents the check is `12804 >= 12704 + 100`, which is exact and true. A is what a person expects. Nothing rounds the amount, and the server runs its own check whatever the page did (3.5).
+
+**Common mistake.** "The error is too small to matter." An "at least" check flips on the smallest difference, so the bidder sees a refusal for a correct bid.
+
+So the server will check each bid against the current price. The bid route reads the price, checks the bid, then saves it. That works when bids arrive one at a time. Now picture two.
+
+---
+title: 4. Two bids at the same moment
+description: Analyzing race conditions, read-check-save steps, and Playwright end-to-end testing for concurrent bids.
+duration: 1500
+card_type: cue_card
+---
+
+## <span style="color: skyblue;">4. Two bids at the same moment</span>
+
+*0:45-1:10 · 25 min. Workbook topic · Race conditions and end-to-end tests*
+
+**<span style="color: violet;">If the server reads the price, checks the bid and saves it, what happens when two bids arrive at the same moment, and what kind of test would show it?</span>**
+
+Start with the six steps in two pictures, then step through them.
+
+<a id="c020"></a>
+
+### 4.1 Read, check, save, twice at once
+
+:::warning
+
+<span style="background-color: red;"> **[Note to Instructor]:** </span> Show the two pictures below one at a time. Go down each row by row and ask the room what the database holds after that step. Then check the answers with the visual.
+
+:::
+
+The auction is at $100. Priya and Sam [Synthetic] both bid $101. Each bid runs three steps, read the price, check it is at least $1 more, save it. The first picture puts the six steps one bid after the other, and the second puts them at the same moment. What does the database hold after each step?
+
+<img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/258/502/original/d3_two_bids_one_after.png?1796713020">
+
+<img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/258/503/original/d4_two_bids_same_moment.png?1796713023">
+
+Now check your answers. Click **One after the other**, then **Next step** until it stops. Then do the same with **At the same moment**.
+
+<iframe src="https://ai-foundations-with-coding-agents.vercel.app/3f57ab1d-bce5-4f39-83c1-8cca049216b8/" width="100%" height="543" style="border:0" loading="lazy"></iframe>
+
+Interactive visual, <span style="background-color: Blue;">[Two bids of $101 on a $100 auction](https://ai-foundations-with-coding-agents.vercel.app/3f57ab1d-bce5-4f39-83c1-8cca049216b8/)</span> (opens on its own page).
+
+*Example numbers. Steps from running the route's three rules in each order.*
+
+One after the other, Sam reads $101, his check fails and his bid is refused. That is the rule working. At the same moment, both read $100 before either has saved, so both checks pass and both bids are saved. Two people are told "you are the highest bidder" at $101. That must never happen. Only the first $101 should win, and Sam should be told to bid at least $102.
+
+A bug that depends on the timing of two things is called a **race condition**. The gap between reading the price and saving the bid is where it happens. Nothing on any single line of the route is wrong. The bug is the gap.
+
+:::info
+
+**Why it only happens sometimes, and why it matters.** On one laptop, the gap between read and save is a few thousandths of a second. Most bids miss each other, so the app looks fine. But a popular auction gets its bids in the last seconds, and that is exactly when two land in the same gap. <span style="background-color: Blue;">[PortSwigger's guide to race conditions](https://portswigger.net/web-security/race-conditions)</span> calls this gap the "race window". It lists real attacks that use it to redeem a gift card or a discount code more than once, the same read, check, save pattern.
+
+:::
+
+:::info
+
+<span style="background-color: red;"> **[Ask Learners]:** </span> Codex will write tests for the bid route later today, such as "a bid $1 above is accepted" and "a bid that is too low is refused". Will they catch this bug? Why?
+
+<details>
+<summary><b>Expected answers and common mistakes</b></summary>
+
+No. Each of those tests sends one bid and waits for the answer before the next. One at a time, the route reads the new price every time, so it always looks right. To see the race, a test has to send bids at the same moment on purpose.
+
+**Common mistake.** "Yes, if there are enough tests." More one-at-a-time tests still never send two bids together. The number of tests does not matter, only what they do.
+
+</details>
+
+:::
+
+<a id="c021"></a>
+
+### 4.2 A test that bids from four browsers at once
+
+Those tests send one bid and wait for the answer before the next. One at a time, the route always reads the newest price, so they pass and never see the race. To catch it, a test must act like several people bidding at the same moment. The race lives between the page, the server and the database, so it needs an end-to-end test, Tuesday's kind that uses the whole app the way a person does.
+
+The tool is <span style="background-color: Blue;">[Playwright](https://playwright.dev/docs/intro)</span>. A Playwright test is a small program that opens a browser, types, clicks and checks what the page shows. Each browser it opens can be a separate person.
+
+Later today you ask Codex for the **bidding war**. One window is the seller, who posts an auction that ends in 20 seconds. Part 2 does not close an auction when its time runs out yet, because that comes in Week 3. So the test counts the 20 seconds itself and stops bidding when they are up. Three windows are bidders, who click **Place bid** at the same moments, so their bids reach the bid route together. At the end the test reads the saved bids and applies section 2's pass rule. No two accepted bids may share an amount.
+
+:::info
+
+**Why four windows, and not a script that sends two requests.** Bids sent together cause the race, and a script could send them too. The windows let you watch four people on one auction. Each is a real page with its own user, so every bid takes the real path through the route to the database.
+
+:::
+
+Today you want to watch the four windows. But most tests run many times a day with nobody looking. Does a test need a window on screen at all?
+
+<a id="c022"></a>
+
+### 4.3 Headed and headless
+
+It does not. Playwright can run the browser where you can see it, or with no window at all.
+
+:::success
+
+<span style="background-color: red;"> **[Note to Instructor]:** </span> Run one small Playwright test twice, first with no window, then with the window on screen. The test lives in `~/codex-course/playwright-demo`, the folder you made before class in step 4 of [Instructor preparation](#c004), so nothing is typed or pasted now. Part 1 must be running. The folder holds two files of your own, next to the ones npm made.
+
+```text
+playwright-demo/
+  playwright.config.ts     the settings file
+  tests/
+    catalog.spec.ts        the test
+  package.json             made by npm
+  package-lock.json        made by npm
+  node_modules/            made by npm
+```
+
+### Steps to be formatted
+<span style="color: green;">**Step 1:**</span> In VS Code, open `tests/catalog.spec.ts`. This is the test. It checks one thing, that Part 1's home page shows six auctions.
+
+   ```ts
+   import { test, expect } from '@playwright/test';
+
+   test('the home page shows six auctions', async ({ page }) => {
+     await page.goto('/');
+     await expect(page.getByRole('heading', { name: /Serious hardware/ })).toBeVisible();
+     await expect(page.locator('.product-grid > *')).toHaveCount(6);
+   });
+   ```
+<span style="color: green;">**Step 2:**</span> Open `playwright.config.ts`, the settings file at the top of the same folder, next to `tests`. It names the address, the browser and a short report. `channel: 'chrome'` means the Google Chrome already on the laptop, so Playwright downloads no browser of its own. To use Microsoft Edge instead, change it to `channel: 'msedge'`, and Playwright opens the Edge already on the laptop.
+
+   ```ts
+   import { defineConfig } from '@playwright/test';
+
+   export default defineConfig({
+     testDir: './tests',
+     reporter: 'line',
+     use: { baseURL: 'http://localhost:5101', channel: 'chrome' },
+   });
+   ```
+<span style="color: green;">**Step 3:**</span> In a terminal, go to the folder and run the test with no flag. Playwright runs every test in `tests/`, and no window opens.
+
+   ```bash
+   cd ~/codex-course/playwright-demo
+   npx playwright test
+   ```
+<span style="color: green;">**Step 4:**</span> Run the same test again with `--headed`. This time the browser window is on screen.
+
+   ```bash
+   npx playwright test --headed
+   ```
+
+<details>
+<summary><b>Expected result</b></summary>
+
+The same pass both times. With `--headed`, a Chrome window flashes open for half a second. The picture shows a Chrome window that Playwright opened the same way, on Part 1's home page.
+
+<img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/258/364/original/4-3-headed-chrome.png?1796658061">
+
+```text
+Running 1 test using 1 worker
+
+[1/1] tests/catalog.spec.ts:3:1 › the home page shows six auctions
+  1 passed (950ms)
+```
+
+</details>
+
+**Fallback.** Show the output above. It ran on a Mac with Playwright 1.65 and Chrome.
+
+:::
+
+**Headless** means no window. <span style="background-color: Blue;">[Playwright's documentation](https://playwright.dev/docs/running-tests)</span> says tests run this way by default. **Headed** means the window is shown. Later today Codex writes the bidding war as a test like this one, in a folder it chooses, with its own `npm run` command that runs it headed.
+
+:::info
+
+**Why both exist.** A test that runs on every change, many times a day, should be fast and quiet, so headless is the default. When the point is to watch what happens, as with four bidders colliding, you run it headed. The course project's root `AGENTS.md` asks Codex to run Playwright headed whenever you ask to see a test, and to tell you if it cannot, instead of quietly switching to headless.
+
+:::
+
+:::warning
+
+<span style="background-color: red;"> **[Note to Instructor]:** </span> Learners only watch now and do not install Playwright. Codex adds it to their Part 2 in Lab 4, and they run the bidding war in Lab 5. The pre-read has the steps for anyone who wants to try this test on their own laptop, in [check 5 of its section 4](https://ai-foundations-with-coding-agents.vercel.app/d8d2d26b-d3ca-476b-aba8-bb94614b71b5/#c006).
+
+:::
+
+---
+title: Quiz 4.4 Headed or headless
+description: Quiz testing when to use headed vs headless browser test modes.
+duration: 60
+card_type: quiz_card
+---
+
+# Question
+A team runs its Playwright tests after every change, many times a day, with nobody watching. How should they run?
+
+# Choices
+- [ ] `Headed, so the windows show`
+- [x] `Headless, with no window`
+- [ ] `By hand, in four browser tabs`
+- [ ] `Headed, but only on one laptop`
+
+---
+title: Quiz 4.4 Explanation
+description: Explanation for Quiz 4.4.
+duration: 60
+card_type: cue_card
+---
+
+## <span style="color: skyblue;">Answer and explanation</span>
+
+**Q1, B.** Nobody is watching, so a window adds only time. Headless is Playwright's default for this reason. Headed is for when you want to see what happens, as with the bidding war later today. Testing by hand does not scale to many runs a day.
+
+You now know what Part 2 needs, three tables, a migration, money in cents, a route that checks each bid, and a test that bids from four windows. Someone still has to decide dozens of details, from who the users are to when an auction ends. If you do not decide them, Codex will.
+
+---
+title: 5. Decide first, then build in slices
+description: Using grill skills, establishing design decisions, and building in vertical slices.
+duration: 600
+card_type: cue_card
+---
+
+## <span style="color: skyblue;">5. Decide first, then build in slices</span>
+
+*1:10-1:20 · 10 min. Workbook topic · Spec before code*
+
+**<span style="color: violet;">Before Codex writes Part 2, which decisions are yours, how does it ask for them, and how do you check its work as it goes?</span>**
+
+In the last class, Class 5, you met the words. Here is what a grill really looks like on Part 2.
+
+### 5.1 What a grill on Part 2 looks like
+
+The **grill skills** are instructions Codex loads when you ask it to grill you. It reads the code, finds what is undecided and asks in rounds, each question with its recommendation. When nothing is left open, it writes the decisions in `GRILL.md`.
+
+Here is one question a grill asked about Part 2, in plain words. Your grill words its questions in its own way.
+
+- **The question.** Two people bid $110 on the same $100 auction at the same moment. The project's notes leave this for Part 3. Should Part 2 stop it already?
+- **Its recommendation.** Yes. Change the database now, so only one of the two bids can be accepted.
+
+:::info
+
+<span style="background-color: red;"> **[Ask Learners]:** </span> Today's job is to find the race and prove it with a test. Would you take this recommendation? What would it do to the bidding war from 4.2?
+
+<details>
+<summary><b>Expected answers and common mistakes</b></summary>
+
+No. Taken, it closes the race before anyone has seen it. The war would pass and prove nothing, and Week 3 would have no failing test to turn green. Answer with the rule, in a sentence, "No. Two bids on the same auction at the same moment are out of scope for Part 2. Do not add locking or an atomic check for that. It comes in Part 3."
+
+**Common mistake.** "Take recommend, Codex knows best." The recommendation is good engineering. Codex does not know today's plan unless you tell it.
+
+</details>
+
+:::
+
+A recommendation can also break a rule you already have. Suppose one says any amount above the current price is enough. That breaks Part 2's rule, each bid at least $1 above the last, so your answer changes it, "A bid must be at least $1 more than the current price, the first bid too. Check it in the API, not only on the page." That last sentence is section 3.5's rule.
+
+A grill asks only about what it notices. It may ask about money and two bids at once, and never about the time zone of end times. So add what it misses to your answer, in a line like this.
+
+```text
+One decision you did not ask about:
+- Store end times as UTC timestamps.
+```
+
+**UTC** is the one world clock with no time zones, so an auction ends at the same moment in Bengaluru and New York.
+
+:::info
+
+**Why decide before building.** Every grill question is a choice the model would otherwise make in silence. Changed now, it costs one line of text. Changed after three slices, it costs a rebuild.
+
+:::
+
+The decisions are made, and Codex writes them down. Now it has all of Part 2 to build. Does it build everything in one go?
+
+<a id="c027"></a>
+
+### 5.2 GRILL.md and slices
+
+No. When the grill ends, Codex writes the decisions in `GRILL.md`, sums them up and proposes a plan of **vertical slices**, each a thin piece from the page through the server to the database. Here is Part 2 in three slices.
+
+<img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/258/208/original/d2_slices.png?1796634177">
+
+Read the plan before you approve it. If one slice holds too much, such as the tables, the users and posting an auction together, it is too much to read in one diff. Ask Codex to split it, for example "Approve, with one change. Split slice 1 in two, so each diff is small enough to read."
+
+:::info
+
+**Why slices and not layers.** Built layer by layer, nothing can be clicked until the end. A slice ends with something you can click, and Codex waits while you check and commit.
+
+:::
+
+:::info
+
+**Why `GRILL.md` is a file.** The model keeps nothing between chats, Class 1's lesson. Codex reads `AGENTS.md` by itself in every chat, but not `GRILL.md`. The file stays in the Part 2 folder, so any new chat can open it, and a prompt can name it.
+
+:::
+
+The plan is ready. One more step before Codex starts working on your laptop, and that is what it may touch.
+
+---
+title: 6. Ready check, and today's rules
+description: Safety rules for agent interactions, checklist verification, and system readiness commands.
+duration: 600
+card_type: cue_card
+---
+
+## <span style="color: skyblue;">6. Ready check, and today's rules</span>
+
+*1:20-1:30 · 10 min. Workbook topic · Ready check and the day's rules*
+
+**<span style="color: violet;">Later today Codex creates a database, installs packages and writes dozens of files on your laptop. What may it do, and is your laptop ready?</span>**
+
+The checklist from the last class, put to work. Four rules, the readiness check, then Lab 1.
+
+<a id="c029"></a>
+
+### 6.1 Four rules for today
+
+1. **Approve for me, never Full access.** Check the approval button before every lab. Codex will install Playwright and start browsers. In Approve for me the automatic reviewer must say yes before anything leaves the sandbox. In Full access nobody does.
+2. **Only made-up keys and made-up people.** Anything Codex reads is sent to the model's company, so no real key, and no real person's name or number, goes into the project or a prompt.
+3. **Read the migration first, then the route, then the tests.** Every slice ends with a diff. Read it in that order, because the tables are under everything else.
+4. **Do not let Codex fix the race today.** When it sees the bug, it will offer a fix. Say no, and ask for the test first.
+
+:::info
+
+**Why rule 4.** A fix with no failing test cannot be checked. Today's red test is how Week 3 will know its fix works.
+
+:::
+
+:::warning
+
+<span style="background-color: red;"> **[Note to Instructor]:** </span> Post the Class 5 handout's link in the chat now, for anyone who has no copy yet. It always opens a Make a copy page, <span style="background-color: Blue;">[Class 5 Handout](https://docs.google.com/spreadsheets/d/1RN_HIOz4aACEbppC4cq2PsbtXViXS3qDyx_cYwOY6mU/copy)</span>
+
+:::
+
+:::success
+
+<span style="background-color: red;"> **[Learner activity]:** </span> Open your copy of the Class 5 handout and its **My checklist** tab, the five rules you wrote with a reason each. If you made a copy in Class 5, open it from Google Drive, under **Recent**, because the link in the chat always makes a new, empty copy. If you have no copy, open <span style="background-color: Blue;">[the Class 5 handout](https://docs.google.com/spreadsheets/d/1RN_HIOz4aACEbppC4cq2PsbtXViXS3qDyx_cYwOY6mU/copy)</span> and click **Make a copy**. Put a tick beside each of your rules that today's four rules cover, and add any of today's four you did not have. Keep the tab open through the labs. The picture shows the tab before anyone filled it in.
+
+<img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/258/365/original/6-1-checklist-tab.png?1796658063">
+
+<details>
+<summary><b>Expected result</b></summary>
+
+A tick beside each of your own rules that matches one of today's, and today's other rules added at the bottom of the tab.
+
+</details>
+
+**Acceptance check.** Every one of today's four rules is on your checklist, in your own words.
+
+**If it goes wrong.** You cannot find your copy. Open the link from the chat and click **Make a copy**, then fill in the My checklist tab from the rules you remember.
+
+:::
+
+<a id="c030"></a>
+
+### 6.2 The readiness check
+
+The four rules say what Codex may do on your laptop. The readiness check says whether your laptop has what Codex will need, in eight lines.
+
+:::warning
+
+<span style="background-color: red;"> **[Note to Instructor]:** </span> Post each command in steps 1, 2, 3 and 8 in the chat when the room reaches it. Learners copy them from the chat, not from your screen.
+
+:::
+
+:::success
+
+<span style="background-color: red;"> **[Learner activity]:** </span> On your own laptop, check each line, and raise a hand at the first one that fails. The instructor notes your name and the line.
+
+### Steps to be formatted
+<span style="color: green;">**Step 1:**</span> Docker Desktop is running, and this prints a version number in the Terminal app.
+
+   ```bash
+   docker info --format '{{.ServerVersion}}'
+   ```
+<span style="color: green;">**Step 2:**</span> Part 1 opens at `http://localhost:5101`. If it does not, start it in the Terminal app and leave that window open.
+
+   ```bash
+   cd ~/codex-course/workshop/part-1-foundation && npm start
+   ```
+<span style="color: green;">**Step 3:**</span> The grill skills are installed. In the Terminal app, run this line.
+
+   ```bash
+   npx skills@1.10.1 add scaler-content/grill-skills@64f4ce821e3887a36096be75587b61f8c8d7669e
+   ```
+
+   These skills are instructions that Codex will follow, written by someone else. The course read and tested them at this exact version, which the long code after `@` fixes, so every laptop gets the same files. At work, read a skill before you install it, as Class 5 said about text you did not write.
+
+   It asks four questions. Answer them like this.
+
+   - At **Select skills to install**, move with the arrow keys and press Space on `domain-modeling`, `grill-me`, `grill-with-docs` and `grilling`, then Enter.
+   - At **Installation scope**, choose **Global**.
+   - At **Which agents**, press Enter, because Codex is already in the list.
+   - At **Proceed with installation**, choose **Yes**. If it then offers the find-skills skill, choose **No**.
+
+   Then quit the ChatGPT app completely, from the menu bar, and open it again, because Codex looks for skills only when it starts.
+
+   The first picture shows the four skills ticked at **Select skills to install**. The second shows the next screen, with Codex already in the list at **Which agents**.
+
+   <img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/258/837/original/6-2-skills-pick.png?1796806005">
+
+   <img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/258/261/original/6-2-skills-agents.png?1796641303">
+<span style="color: green;">**Step 4:**</span> In Codex, type `$grill` in the message box and do not send it. Skills are listed under `$`, not `/`. Three skills appear, Grill Me, Grilling and Grill with Docs, each marked Local file. The picture shows each twice, because the run's project also had its own copy, marked Project. Delete the text.
+
+   <img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/258/272/original/6-2-grill-skills.png?1796643423">
+<span style="color: green;">**Step 5:**</span> The approval button shows Approve for me, and the model button shows `OpenAI: GPT-6.2 Sol` with Medium.
+<span style="color: green;">**Step 6:**</span> Google Chrome opens.
+<span style="color: green;">**Step 7:**</span> In Codex, under **Projects**, you see `workshop`. The picture shows the bar under the message box in a new chat in `workshop`, with the project, Approve for me and the model, for steps 5 and 7.
+
+   <img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/258/280/original/1-new-chat-workshop.png?1796643578">
+<span style="color: green;">**Step 8:**</span> Part 2's folder is empty and the workshop has nothing uncommitted. Run this in a new Terminal window. The first command prints nothing, or only `.gitkeep`. The second prints nothing, or only  `M part-1-foundation/package-lock.json`, which npm changed when it installed Part 1's packages. That line is fine, and it goes into slice 1's commit.
+
+   ```bash
+   cd ~/codex-course/workshop
+   ls -A part-2-create-auction-and-bid
+   git status --short
+   ```
+
+<details>
+<summary><b>Expected result</b></summary>
+
+All eight pass. In the run, the skills command ended with this screen, four skills installed in `~/.agents/skills`.
+
+<img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/258/262/original/6-2-skills-done.png?1796641306">
+
+</details>
+
+**Acceptance check.** All eight lines pass, or the instructor has your name and the first line that failed.
+
+**If it goes wrong.**
+
+- Docker is not running, or Part 1 shows a database error. Open Docker Desktop, wait for Engine running and run `npm start` again.
+- `npx: command not found`. Follow section 3 of the setup page.
+- `$grill` lists nothing. Quit the app from the menu bar and open it again, or run the command again with the four ticks and Global. `ls ~/.agents/skills` should list the four folders.
+- The model button shows GPT-5.6 Sol. Run `code ~/.codex/config.toml`, change `openai/gpt-5.6-sol` to `openai/gpt-6.2-sol`, save, then quit the ChatGPT app from the menu bar and open it again.
+- No Chrome. Install it from <span style="background-color: Blue;">[Google Chrome](https://www.google.com/chrome)</span> during Lab 1. The labs use it from Lab 2.
+- No `workshop` under Projects. Click **New chat**, **Choose project**, **+ New project**, name it `workshop`, add the folder `~/codex-course/workshop` and click **Create project**, then **Trust folder**.
+- Step 8 lists files or changes, so something was left from a test. Tell the instructor before Lab 1, because Lab 1's prompt says Part 2 is empty.
+- Step 2 says `no such file or directory`, so you have no workshop copy. Get it from the course's workshop repo with these lines, then do step 7.
+
+```bash
+mkdir -p ~/codex-course && cd ~/codex-course
+git clone https://github.com/scaler-content/auction-house-workshop.git workshop
+cd workshop/part-1-foundation && npm install
+npm start
+```
+
+:::
+
+:::info
+
+**Why check now.** A missing piece found now takes a minute. Found halfway through a slice, it costs the slice.
+
+:::
+
+---
+title: References
+description: List of course references, documentation links, and tools cited in the lecture.
+duration: 120
+card_type: cue_card
+---
+
+## <span style="color: skyblue;">References</span>
+
+- <span style="background-color: Blue;">[The course repo](https://github.com/schneidenbach/master-dot-dev-codex-course-live)</span>. Part 1's files and the root `AGENTS.md` rules on validating inputs and running Playwright headed, in sections 3 and 4. (checked 2026-12-07)
+- <span style="background-color: Blue;">[PostgreSQL, numeric types](https://www.postgresql.org/docs/current/datatype-numeric.html)</span>. Floating-point types are inexact, use `numeric` for money, and the range of `integer`, in 3.4. (checked 2026-12-07)
+- <span style="background-color: Blue;">[MDN, Number](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number)</span>. JavaScript numbers are 64-bit binary floating point and arithmetic is subject to rounding, in 3.4. (checked 2026-12-07)
+- <span style="background-color: Blue;">[Zod, basics](https://zod.dev/basics)</span> and <span style="background-color: Blue;">[API](https://zod.dev/api)</span>. `safeParse` and `z.int()` with `.positive()`, in 3.5. (checked 2026-12-07)
+- <span style="background-color: Blue;">[Fastify, routes](https://fastify.dev/docs/latest/Reference/Routes/)</span>. A route is a method, a path and a handler function, in 3.5. (checked 2026-12-07)
+- <span style="background-color: Blue;">[PortSwigger, race conditions](https://portswigger.net/web-security/race-conditions)</span>. The race window and limit overruns such as redeeming a gift card more than once, in 4.1. (checked 2026-12-07)
+- <span style="background-color: Blue;">[Playwright, running tests](https://playwright.dev/docs/running-tests)</span> and <span style="background-color: Blue;">[browsers](https://playwright.dev/docs/browsers)</span>. Headless by default, `--headed`, and the `chrome` channel for the Chrome on the laptop, in 4.3. (checked 2026-12-07)
+- <span style="background-color: Blue;">[Codex, build skills](https://learn.chatgpt.com/docs/build-skills)</span>. Where Codex looks for skills and how they load, in 5.1 and 6.2. (checked 2026-12-07)
+
+---
+title: Plan, Build and Break Bids and the Race Condition Solve
+description: Agenda and overview for the Solve part of the session covering Part 2 labs, slicing, and race condition testing.
+duration: 180
+card_type: cue_card
+---
+
+# Plan, Build and Break: Bids and the Race Condition, Solve
+
+From the end of the Problem part to the end of the day. Codex asks you questions about Part 2. Then it builds Part 2 in three slices, and you check each one. Then four browsers bid at once to break it.
+
+## <span style="color: skyblue;">Prerequisites</span>
+
+- **From the Problem part of this page.** The six checks for done, the three tables, migrations, money as whole cents, the API's Zod check, the race between two bids, Playwright headed and headless, the grill and slices, and today's four rules.
+- **Your readiness check, from 6.2 of the Problem part.** Docker running, Part 1 at `localhost:5101`, the grill skills listed under `$grill`, Codex on `OpenAI: GPT-6.2 Sol` at Medium with Approve for me, Google Chrome, the `workshop` project in Codex, and an empty Part 2 folder.
+- **From Class 3.** Reading a diff in the Codex app, committing with Git, and the course project's `AGENTS.md` files.
+
+
+
+## <span style="color: skyblue;">Learning outcomes</span>
+
+**By the end of this session you will be able to do all of this.**
+
+1. Answer a grill with a reason for each choice, change a recommendation that breaks a product rule, and add the decisions it never asked about.
+2. Review each slice in the order that catches most, migration, then API and tests, then `GRILL.md`, and check it in the browser before you commit.
+3. Prove the bid rules by hand in two tabs, and explain why the API refuses a bad bid even when the page would.
+4. Find read, check, insert in your own bid route, and explain why you refuse Codex's fix until a test shows the bug.
+5. Run a four-window bidding war, read its failure, and explain why a red test is today's result.
+6. Say how teams use a written spec and a test suite to decide when an agent's work is done.
+
+---
+title: Agenda
+description: Agenda for the class
+duration: 180
+card_type: cue_card
+---
+
+## <span style="color: skyblue;">Agenda</span>
+
+Each section answers one question, and each answer raises the next one.
+
+1. [Lab 1, Codex asks and you decide](#p2-c005) (0:00-0:45, 45 min). Workbook topic · Lab 1: grill Part 2. *Codex is about to build Part 2. Which decisions does it need from you, and what do you answer?*
+2. [Lab 2, slice 1, checked in the order that catches most](#p2-c011) (0:45-1:25, 40 min). Workbook topic · Lab 2: slice 1, users and auctions. *Codex says slice 1 is done. How do you check it before you let it go on?*
+3. [Lab 3, posting, bids, and proving the rules yourself](#p2-c017) (1:25-2:20, 55 min). Workbook topic · Lab 3: slices 2 and 3, the sell form and bids. *Slices 2 and 3 add posting and bids. How do you know the bid rules really hold?*
+4. [Lab 4, find the gap, then ask for a test before any fix](#p2-c022) (2:20-2:50, 30 min). Workbook topic · Lab 4: find the gap, set up Playwright. *Where is the gap in your own bid route, and what do you ask Codex for before it touches it?*
+5. [Lab 5, four bidders at once](#p2-c027) (2:50-3:30, 40 min). Workbook topic · Lab 5: the bidding war. *What happens when four people bid on one auction at the same moment?*
+6. [Debrief, and how teams decide an agent is done](#p2-c032) (3:30-3:50, 20 min). Workbook topic · Debrief, and how teams do it. *Which of the six checks passed, and how do teams decide when an agent's work is done?*
+7. [Catch up, then go further](#p2-c035) (3:50-4:30, 40 min). Workbook topic · Buffer, checkpoint catch-up and Extend. *How does anyone behind reach the same point, and what can the rest do next?*
+
+Total time 270 minutes.
+
+- [Instructor preparation](#p2-c004)
+- [Homework and next session](#p2-c038)
+- [References](#p2-c039)
+
+<a id="p2-c004"></a>
+
+## Instructor preparation
+
+**Before class.**
+
+1. **Run the whole Solve part once on your laptop**, in the rehearsal copy from the Problem part's preparation (`~/codex-course/rehearsal/workshop`), from the grill to the bidding war. Keep it. It is your fallback for every lab. Only one Part 2 can run at a time, because both copies use the same database and ports, so press `Ctrl+C` in the rehearsal window before a demo in your own workshop.
+2. **Show first, then hand over.** Build Part 2 live in your own `~/codex-course/workshop`, with Part 2 empty, as the room does. Run the readiness check from the Problem part's 6.2 on it too. In Labs 1 and 2, show each step on the shared screen first, and the room does it right after. In Lab 3, learners build and check slices 2 and 3 on their own, and you show only what is new. In Labs 4 and 5, show each step first again, because the war is new. Send each prompt in your own chat at the same moment as the room, so nobody waits for your build. Your questions, files and amounts will differ from the room's and from this page. Say so when it happens, because the checks stay the same.
+3. **Know the catch-up order.** Part 2 committed with bids working (Lab 3) matters most, because Week 3 builds on it. Then the bidding-war test (Labs 4 and 5). Anyone more than one lab behind restores the reference Part 2 in section 7 and does only the checks.
+4. **Codex checks its own work, and that takes time.** In the run it ran its tests after every slice and checked the pages in a browser, so a slice took four to six minutes. In the Codex app, writing Lab 4's test took about five minutes, and Codex does not run it. The room's first run of the war is in Lab 5. Learners' questions, file names and timings will differ. The decisions and the checks do not.
+5. **Post every command block in the chat** when you show its step, as you post the prompts. Learners never see this page, so a command they cannot copy from the chat is a command they retype.
+
+**Fallbacks.** If a learner's Codex cannot reach the model, they watch your screen for that lab and catch up from the reference copy in section 7. An error with 402 in it means the learner's monthly key limit is used up. Tell the program team. If Docker will not start, Labs 2 to 5 cannot run, so fix Docker first. Every expected result on this page comes from a real run, so a stuck learner can still compare.
+
+**Core and Extend.** Labs 1 to 5 and the debrief are Core. 7.2 is the Extend.
+
+---
+title:  Lab 1 Codex asks and you decide
+description: Lab 1 instructions for grilling Part 2 requirements and making design decisions.
+duration: 300
+card_type: cue_card
+---
+
+## <span style="color: skyblue;">1. Lab 1, Codex asks and you decide</span>
+
+*0:00-0:45 · 45 min. Workbook topic · Lab 1: grill Part 2*
+
+**<span style="color: violet;">Codex is about to build Part 2. Which decisions does it need from you, and what do you answer?</span>**
+
+The morning ended with the plan ready and the laptop checked. Now Codex reads Part 1 and asks you what it cannot work out alone.
+
+:::warning
+
+<span style="background-color: red;"> **[Note to Instructor]:** </span> Post each prompt in the chat when you show its step, and send it in your own chat at the same moment. The run behind this page asked seventeen questions in two rounds, nine and then eight. Learners will get a different number, worded differently. Tell them to match each one by topic. A second run, in the Codex app, gave the pictures and the example in 1.3. It asked nine and then nine. A third run, in the app on a ChatGPT sign-in, gave the pictures in 1.2. A fourth run, in the app on the same sign-in on 2026-12-08, gave the picture in 1.4.
+
+:::
+
+## <span style="color: skyblue;">Start the grill</span>
+
+:::success
+
+**Instructor demo.** On the shared screen, in your own `workshop` project.
+
+1. Open a new chat and point at the bar under the message box, **Approve for me** and `OpenAI: GPT-6.2 Sol` with **Medium**.
+2. Post this prompt in the chat, then send it in your own chat at the same moment as the room.
+
+   ```text
+   I want to add the ability to post auctions and place bids. Store them in the PostgreSQL database from the docker compose file. Grill me with docs before you build anything.
+
+   We are working in folder 2, part-2-create-auction-and-bid. It is empty, so copy the files from folder 1 into it and build on that copy.
+   ```
+3. While Codex reads Part 1, say what a grill does. It asks before it builds, and you decide.
+
+**Fallback.** Show the picture and the run's Q2 in the activity below.
+
+:::
+
+:::success
+
+**Learner activity.** In the Codex app.
+
+1. In the sidebar, under **Projects**, click **workshop**, then **New chat**. Every new piece of work gets a new chat. The picture shows the bar under the message box in that new chat, with `workshop` above it.
+2. Check the bar under the message box. It must say **Approve for me** and `OpenAI: GPT-6.2 Sol` with **Medium**, as in the picture.
+
+   <img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/258/281/original/1-new-chat-workshop.png?1796643582">
+3. Paste the prompt the instructor posts in the chat and press Enter. "Grill me with docs" names the skill, so Codex loads it without being asked. The second paragraph says where to work, so Codex does not stop to ask.
+
+```text
+I want to add the ability to post auctions and place bids. Store them in the PostgreSQL database from the docker compose file. Grill me with docs before you build anything.
+
+We are working in folder 2, part-2-create-auction-and-bid. It is empty, so copy the files from folder 1 into it and build on that copy.
+```
+
+<details>
+<summary><b>Expected result</b></summary>
+
+After about a minute, round 1. In the run it held nine questions, each with Codex's recommendation under it. The second one read like this.
+
+> **Q2, Identity**: Who can post or bid: anyone typing a display name, a known user selected in the UI, or a signed-in account?
+>
+> Use seeded users with a clearly labeled user switcher, not a fake sign-in. Store seller and bidder IDs in PostgreSQL. This gives us stable ownership without pretending the switcher provides authentication. Keep it local-only.
+
+</details>
+
+**Acceptance check.** Numbered questions, each with a recommendation. The folder `part-2-create-auction-and-bid` is still empty.
+
+**If it goes wrong.** Codex starts copying files with no questions, so the skill did not load. Press the Stop button at the right of the message box, empty the folder with `cd ~/codex-course/workshop && rm -rf part-2-create-auction-and-bid && mkdir part-2-create-auction-and-bid` in the Terminal app, check `$grill` lists the skills, and start a new chat. Codex asks which folder, answer `part 2`. <span style="color: violet;">A question you do not understand?</span> answer `Please explain this better` for that number.
+
+:::
+
+<a id="p2-c007"></a>
+
+### 1.2 Answer round 1
+
+Codex has read the project and sent round 1, numbered questions, each with its recommendation. Your answers decide what it builds, so read them all before you reply.
+
+:::success
+
+**Instructor demo.** When your round 1 arrives, show it on the shared screen before anyone replies.
+
+1. Take the first two or three questions one at a time. Read each question and its recommendation aloud.
+2. Check each recommendation against Part 2's five rules, and say your answer and why. Include one that breaks a rule, if your round has one.
+   - Ten made-up users with a switcher, no sign-in.
+   - Each bid at least $1 more than the current price, checked in the API.
+   - Money in whole cents.
+   - Late bids are not refused yet. Deadlines come in Part 3.
+   - Two bids at the same moment are left for Part 3.
+3. Type your reply, one line per question. Write `take recommend` where a recommendation keeps every rule, and the rule in a sentence where it breaks one. Then send it.
+4. Tell the room their questions and numbers will not match yours, so they answer their own by topic.
+
+**Fallback.** Use the run's table and reply in the activity below in place of your own round.
+
+:::
+
+:::success
+
+**Learner activity.** Read every question before you answer. Then send one message, one line per question. Hold Shift and press Enter for a new line. Enter alone sends. The picture shows the top of round 1 in the Codex app. It comes from a later run, so its questions are worded differently from the example below.
+
+<img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/258/359/original/1-2-round1.png?1796658043">
+
+- **Part 2's five rules.** Check every recommendation against them.
+  1. Ten made-up users with a switcher, no sign-in.
+  2. Each bid at least $1 more than the current price, checked in the API.
+  3. Money in whole cents.
+  4. Late bids are not refused yet. Deadlines come in Part 3.
+  5. Two bids at the same moment are left for Part 3.
+- **Who the users are.** Ten made-up users with a switcher, no sign-in. Write it in a sentence, even if Codex recommends it.
+- **Everything else in round 1.** `take recommend`, unless it breaks one of the five rules. If it does, write the rule in a sentence.
+- **An example to show on screen**, the run's nine questions in short, each with Codex's recommendation and the reply it got, in the table below. Three recommendations broke one of the five rules, Q6, Q7 and Q8. Under the table is the same reply as it was sent, one line per question.
+
+<style>
+  th { background-color: #1e3a8a !important; color: white !important; }
+  td:nth-child(2) { font-weight: bold; }
+</style>
+
+| Q | Codex asked | Codex recommended | The reply |
+| --- | --- | --- | --- |
+| 1 | Share Part 1's database server, with Part 2's data kept apart? | Yes, its own `auction_part_2` database | `take recommend` |
+| 2 | Who posts and bids? | Seeded users with a switcher, no sign-in | Ten made-up users with a switcher, no sign-in |
+| 3 | What happens to Part 1's sample listings? | Seed them as real auctions | `take recommend` |
+| 4 | What must a seller enter? | Title, description, category, condition, opening price, duration | `take recommend` |
+| 5 | Dollars only, and are cents allowed? | Dollars, two decimal places, stored as whole cents | `take recommend` |
+| 6 | Which bids are allowed? | A first bid at the opening price, then any higher amount | **Breaks rule 2.** At least $1 more, the first bid too, checked in the API |
+| 7 | What about a bid after the deadline? | Refuse it | **Breaks rule 4.** Store the end time, refuse nothing yet |
+| 8 | Two $110 bids on a $100 auction at once? | Stop it now, in PostgreSQL | **Breaks rule 5.** No, that is Part 3 |
+| 9 | What changes on the page after a bid? | Price, leader and bid count, and others see it on reload | `take recommend` |
+
+```text
+1. take recommend
+2. Ten made-up users, all seeded, with a small switcher to change who you are. No sign-in.
+3. take recommend
+4. take recommend
+5. take recommend
+6. A bid must be at least $1 more than the current price, the first bid too. Check it in the API, not only on the page.
+7. Store the end time, but do not refuse late bids yet. Deadlines come in Part 3.
+8. No. Two bids on the same auction at the same moment are out of scope for Part 2. Do not add locking or an atomic check for that. It comes in Part 3.
+9. take recommend
+```
+
+<details>
+<summary><b>Expected result</b></summary>
+
+Codex sums up what is settled and asks round 2. In the run the summary said it "does **not** reject late bids or add concurrency protection".
+
+</details>
+
+**Acceptance check.** Your users answer is in a full sentence, with "made up" in it. Every recommendation that broke one of the five rules is answered with the rule.
+
+**If it goes wrong.** You pressed Enter after the first line. Send the rest in a second message, starting from line 2.
+
+:::
+
+:::info
+
+**Why answer in a sentence where it matters.** Codex writes your words into `GRILL.md` and builds from them. "take recommend" means whatever Codex wrote. "Ten made-up users, all seeded, with a small switcher" means exactly what you decided, and it is what the next chat will read.
+
+:::
+
+<a id="p2-c008"></a>
+
+### 1.3 Answer round 2, and add what it missed
+
+Codex takes your round 1 answers and comes back with round 2. It starts with a short summary of the design so far, then asks about what is left, each question with its recommendation. The pictures and the example in this step come from a second run of this lab, in the Codex app. Its round 1 asked other questions than the run in 1.2, so its round 2 is different too. Yours will differ again.
+
+:::success
+
+**Instructor demo.** On your own round 2, on the shared screen.
+
+1. Read its summary aloud and find the bid rule in it. It must say at least $1 more than the current price, checked in the API.
+2. <span style="color: violet;">Look for the three decisions every Part 2 needs, in both your rounds, and say which ones Codex never asked about?</span>
+   - Money in whole cents.
+   - Two bids at once left for Part 3, with no locking.
+   - End times stored as UTC.
+3. Send your reply, with any decision it never asked about added at the end. The room does the same on their own round 2 after you.
+
+**Fallback.** Show the run's three pictures in the activity below.
+
+:::
+
+:::success
+
+**Learner activity.** Answer round 2 in four steps.
+
+1. **Read the summary at the top.** Find the bid rule in it. It must say at least $1 more than the current price, checked in the API. If it says something else, or nothing, the rule goes in your reply. In the run the summary said nothing about it.
+
+   <img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/258/344/original/1-3-round2-summary.png?1796654741">
+2. **Read every question.** Take each recommendation unless it breaks one of the five rules from round 1. In the run, four broke one. Q3 let a first bid equal the opening price, and Q4 accepted $100.01 after $100. Both are below the $1 rule. Q6 refused bids at the deadline, which is Part 3's work. Q8 is in step 3.
+
+   <img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/258/342/original/1-3-round2-breaks.png?1796654736">
+3. **Check the three decisions every Part 2 needs.** Look for each one in round 1 and round 2. A grill asks only about what it notices, so one is often missing.
+
+   - **Money in whole cents.** The run asked it in round 2, Q2, and recommended whole cents.
+   - **Two bids at once left for Part 3, with no locking.** The run asked it in round 2, Q8, and recommended a check that brings that work into Part 2. So the reply says no and gives the rule.
+
+     <img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/258/343/original/1-3-round2-q8.png?1796654739">
+   - **End times stored as UTC.** The run never asked, so its reply adds it.
+4. **Send one message.** One line per question. Where a recommendation breaks a rule, write the rule in place of `take recommend`. Then, for each decision from step 3 that neither round asked about, add a line under `One decision you did not ask about:`. The run's reply is just below, to show on screen.
+
+   ```text
+   1. take recommend
+   2. take recommend
+   3. No. A bid must be at least $1 more than the current price, the first bid too.
+   4. A bid must be at least $1 more than the current price. Check it in the API, not only on the page.
+   5. take recommend
+   6. Store the end time, but do not refuse late bids yet. Deadlines come in Part 3.
+   7. take recommend
+   8. No. Two bids on the same auction at the same moment are out of scope for Part 2. Do not add locking or an atomic check for that. It comes in Part 3.
+   9. take recommend
+
+   One decision you did not ask about:
+   - Store end times as UTC timestamps.
+   ```
+
+<details>
+<summary><b>Expected result</b></summary>
+
+Codex sums up the whole plan and asks you to confirm it before it builds. In the run it was headed "Part 2 plan for confirmation". The first picture is its summary, with the bid rule, whole cents, UTC and Part 3 for two bids at once. The second is the two slices it proposed. No code is written yet. A later run had already put `GRILL.md` and `CONTEXT.md` in the Part 2 folder at this point, and the run in the pictures had not, so either is fine.
+
+<img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/258/341/original/1-3-plan.png?1796654733">
+
+<img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/258/334/original/1-3-plan-slices.png?1796654633">
+
+</details>
+
+**Acceptance check.** The plan says $1 more, checked in the API, money in cents, times in UTC, and nothing for two bids at once before Part 3. The folder `part-2-create-auction-and-bid` holds no code yet, at most `GRILL.md` and `CONTEXT.md`.
+
+**If it goes wrong.** A decision is missing from the plan. Reply with that decision in one sentence before you approve.
+
+:::
+
+:::info
+
+**Why add the missing decisions yourself.** A grill asks about what the model notices. A local time would not stop anything working today, so the model saw nothing to ask. In the run, round 1 even had sellers enter a local date and time. It would break later, in auctions that end at the wrong hour. A different grill misses different things, so read for all three every time.
+
+:::
+
+<a id="p2-c009"></a>
+
+### 1.4 Read the slices, then approve
+
+With nothing left open, Codex has proposed its slices. Yours can differ from the run's in how many there are and in what goes into each, and that is expected. Before anything is built, check that the plan matches your decisions. The approval asks Codex to save the plan in `GRILL.md` and stop, so nothing is built until you ask for slice 1 in Lab 2.
+
+:::success
+
+**Instructor demo.** On the shared screen.
+
+1. Read your slices aloud, and say for each one whether you could check it in one diff.
+2. Post this approval in the chat, then send it in your own chat. It is the same message the room sends.
+
+   ```text
+   Approve, with one change. Split slice 1 in two, so each diff is small enough to read. Slice 1 is the database-backed catalog and the user switcher. Slice 2 is posting an auction. Bids and the bid history are slice 3. Do not build anything yet. Save the decisions and the three slices in GRILL.md in the Part 2 folder, then reply with a short summary of the three slices and stop. I will ask for each slice when I am ready.
+   ```
+
+**Fallback.** Show the run's picture in the activity below.
+
+:::
+
+:::success
+
+**Learner activity.** Compare the slices with your decisions, and with what you can check in one go. In the run, slice 1 held the database, the users and posting, too much for one diff. So the approval split it. Whatever your Codex proposed, send the approval below, with any change of yours in the same message. It names the three slices the rest of the day uses, so everyone in the room builds the same three. It also says not to build yet. Without that line, Codex treats an approval as a go and starts slice 1 at once.
+
+```text
+Approve, with one change. Split slice 1 in two, so each diff is small enough to read. Slice 1 is the database-backed catalog and the user switcher. Slice 2 is posting an auction. Bids and the bid history are slice 3. Do not build anything yet. Save the decisions and the three slices in GRILL.md in the Part 2 folder, then reply with a short summary of the three slices and stop. I will ask for each slice when I am ready.
+```
+
+<details>
+<summary><b>Expected result</b></summary>
+
+Codex writes `GRILL.md` in the Part 2 folder, lists the three slices and stops. It copies and builds nothing yet. The picture is from a run in the Codex app. Above the approval is the end of Codex's plan, and below it Codex has saved `GRILL.md`, listed the three slices and said it waits for you.
+
+<img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/258/623/original/1-4-approve-plan.png?1796734950">
+
+</details>
+
+**Acceptance check.** Codex lists your three slices and says it has built nothing. Open `GRILL.md` in VS Code, from the Terminal app, with `code ~/codex-course/workshop/part-2-create-auction-and-bid/GRILL.md`. It says $1 more, checked in the API, money in cents, times in UTC, and no locking for two bids at once.
+
+**If it goes wrong.** Codex starts copying Part 1 or writing code anyway. Send `Stop. Do not build yet. Save the plan in GRILL.md and wait for me.` A message sent while Codex works changes the run in progress. If it already copied Part 1, that is fine, slice 1 starts from that copy.
+
+:::
+
+<a id="p2-c010"></a>
+
+**Next, Lab 2, building slice 1.** After your approval, Part 2 is built in the three slices it names, one at a time, whatever Codex first proposed.
+
+<style>
+  th { background-color: #1e3a8a !important; color: white !important; }
+  td:nth-child(2) { font-weight: bold; }
+</style>
+
+| Slice | What it adds | Built and checked in |
+| --- | --- | --- |
+| 1 | The auctions from the database, and the user switcher | Lab 2 |
+| 2 | Posting an auction | Lab 3 |
+| 3 | Bids and the bid history | Lab 3 |
+
+Your approval builds nothing. Lab 2 asks Codex for slice 1, Codex builds it and stops, and you check what it built before you ask for slice 2.
+
+<a id="p2-c011"></a>
+
+## 2. Lab 2, slice 1, checked in the order that catches most
+
+*0:45-1:25 · 40 min. Workbook topic · Lab 2: slice 1, users and auctions*
+
+<span style="color: violet;">**The question:**</span> Codex says slice 1 is done. How do you check it before you let it go on?
+
+This lab builds and checks slice 1 of three, the auctions from the database and the user switcher. Posting and bids come in Lab 3.
+
+<a id="p2-c012"></a>
+
+### Ask for slice 1, then read its summary and the diff
+
+:::success
+
+**Instructor demo.** On the shared screen.
+
+1. Post this message in the chat, then send it in your own chat, the one from Lab 1. It is the same message the room sends.
+
+   ```text
+   Build slice 1 only, the database-backed catalog and the user switcher. Stop when it is done so I can check it in the browser.
+   ```
+2. When your slice 1 stops, read its summary aloud. Point at what it says was tested, and at what it says nobody has checked yet.
+
+**Fallback.** Read the run's summary in the activity below.
+
+:::
+
+:::success
+
+**Learner activity.** Send the same message in your own chat, the one from Lab 1. Codex copies Part 1 into the Part 2 folder and builds slice 1. While it works, do not send messages in this chat. A new message interrupts the current task. When it stops, read its summary first.
+
+```text
+Build slice 1 only, the database-backed catalog and the user switcher. Stop when it is done so I can check it in the browser.
+```
+
+<details>
+<summary><b>Expected result</b></summary>
+
+The run's summary ended like this.
+
+> All five tests, both TypeScript checks, the production build, and a DOM smoke test against the live API passed. Chrome couldn't launch in this environment, so visual verification is still pending.
+
+</details>
+
+**Acceptance check.** You can say what the summary claims was tested, and what it says nobody has checked yet.
+
+**If it goes wrong.** The summary names no tests. Ask in the same chat, `Which tests did you add or run for slice 1?`
+
+:::
+
+Two things in it to check. "All five tests", but which ones? And Chrome could not launch, so nobody has looked at the page yet. That is your job.
+
+:::success
+
+**Instructor demo.** Open your own diff on the shared screen, with **Summary**, the `workshop · main` row and **Uncommitted**. Read it aloud in this order, and stop at each file. The room reads their own diff in the same order after you.
+
+1. The migration. Point at one `_cents` column and the `timestamptz` end time.
+2. The new routes.
+3. Any test.
+4. `GRILL.md`, your decisions in your words.
+
+**Fallback.** Show the run's picture and migration in the activity below.
+
+:::
+
+:::success
+
+**Learner activity.** Open the diff. Click **Summary** at the top right of the chat, then the `workshop · main` row under **Changes**, and choose **Uncommitted** in the menu at the top left of the pane, as in the picture, which shows slice 1 from the run. Read your files in this order.
+
+<img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/258/246/original/2-slice1-changes.png?1796638576">
+
+<span style="color: green;">**Step 1:**</span> **The migration**, `server/migrations/001_...sql`. The users and auctions tables. Bids come in slice 3. Every money column is an `integer` whose name ends in `_cents`. The end time is `timestamptz`, a time stored in UTC. The seeded users are made-up names [Synthetic].  
+<span style="color: green;">**Step 2:**</span> **The API**, `server/src/app.ts`. New routes that read users and auctions from the database.  
+<span style="color: green;">**Step 3:**</span> **The tests**, any file ending in `.test.ts`. Did Codex add any for slice 1?  
+<span style="color: green;">**Step 4:**</span> **`GRILL.md`**. Every decision you made, in your words.
+
+<details>
+<summary><b>Expected result</b></summary>
+
+The run added four tests. `server/src/app.test.ts` gained two, for the ten users and for the catalog's cents, sellers and UTC end times. `web/src/catalog.test.ts` checks that prices keep their cents and that an end time in the past shows as passed. With Part 1's health test that makes five, so this time the summary's five tests did cover slice 1. The run's migration, the money and time lines.
+
+```sql
+CREATE TABLE auctions (
+  slug text PRIMARY KEY,
+  title text NOT NULL,
+  ...
+  opening_price_cents integer NOT NULL CHECK (opening_price_cents >= 0),
+  ends_at timestamptz NOT NULL,
+  seller_id integer NOT NULL REFERENCES users (id),
+  ...
+);
+```
+
+</details>
+
+**Acceptance check.** You can name the tables, point at one `_cents` column, and say whether your slice 1 added a test and what it checks.
+
+**If it goes wrong.** A money column is `numeric`, `real` or `double precision`, or has no `_cents`. Tell Codex now, `Store money as whole cents in integer columns, as GRILL.md says. Change the migration, then run npm run db:reset.` Codex has usually run the migration already while testing, so the database has it listed as done and would skip the changed file. `npm run db:reset` deletes Part 2's database and builds it again from the migration files. Changing a migration that has run is safe only now, because nobody else has your database yet. Once it is shared, a change goes in a new numbered file, as the morning said.
+
+:::
+
+:::info
+
+**Why this order.** Everything else is built on the tables. A wrong column caught in the migration is one line. Caught after slice 3, it is in every route and page. A summary is the agent's word. The diff is the work.
+
+:::
+
+<a id="p2-c013"></a>
+
+### 2.2 Check it in the browser
+
+The diff shows what Codex meant to build. The browser shows what it really does.
+
+:::success
+
+**Instructor demo.** On the shared screen.
+
+1. Post this command in the chat, then run it in a new Terminal window.
+
+   ```bash
+   cd ~/codex-course/workshop/part-2-create-auction-and-bid && npm start
+   ```
+2. When the window shows `Local: http://localhost:5102/`, open it in Chrome.
+3. Count the six cards, change the user under **Browse as**, and reload.
+
+**Fallback.** Show the run's two pictures in the activity below.
+
+:::
+
+:::success
+
+**Learner activity.** Start Part 2 first. Open a new Terminal window, run this, and leave that window open while you check.
+
+```bash
+cd ~/codex-course/workshop/part-2-create-auction-and-bid && npm start
+```
+
+1. When the window shows `Local: http://localhost:5102/`, open `http://localhost:5102` in Chrome. Part 2 runs on its own ports, next to Part 1.
+2. The six auctions show, with the prices from Part 1.
+3. At the top right, under **Browse as**, choose a different user.
+4. Reload the page. Your choice stays.
+
+<details>
+<summary><b>Expected result</b></summary>
+
+The same six cards as Part 1, now read from the database, each price marked as the opening price. The switcher sits at the top right.
+
+<img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/258/197/original/2-slice1-catalog.png?1796634151">
+
+<img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/258/200/original/2-slice1-switcher.png?1796634158">
+
+</details>
+
+**Acceptance check.** After a reload, the switcher still shows the user you chose.
+
+**If it goes wrong.** The window says `Error: Port 5102 is already in use`, so Part 2 is already running, perhaps started by Codex. Leave it and open the page. It says `concurrently: command not found`, so the packages are missing. Run `npm install`, then `npm start`. The page shows no auctions, so the migration did not run. Stop it with `Ctrl+C` and run `npm start` again, which runs the migration first.
+
+:::
+
+<a id="p2-c014"></a>
+
+### 2.3 One user per tab
+
+Lab 3 tests bids in two tabs, as two different people. In the run, choosing a user in one tab changed the other tab too after a reload, because the choice was saved once for the whole browser. Both tabs were the same person. So ask for one user per tab.
+
+:::success
+
+**Instructor demo.** Show the problem first, then ask for the fix.
+
+1. Open your Part 2 in two plain new tabs, choose a user in one, and reload the other. Both tabs now show the same person, as in the run. If yours already show two people, say so, and still send the prompt in step 2.
+2. Post this prompt in the chat and send it in your own chat, as the room sends theirs.
+
+   ```text
+   Give each new browser tab a random seeded user, kept for that tab across reloads, so two tabs act as two different people. Show the current user's name at the top right of the page, and keep the switcher so I can still change who I am.
+   ```
+3. When Codex stops, open two plain new tabs and compare the names at the top right.
+
+**Fallback.** Say what the run showed, and show its two pictures in the activity below.
+
+:::
+
+:::success
+
+**Learner activity.** Send this in the same chat. When Codex stops, open `http://localhost:5102` in two new tabs and compare the top right.
+
+```text
+Give each new browser tab a random seeded user, kept for that tab across reloads, so two tabs act as two different people. Show the current user's name at the top right of the page, and keep the switcher so I can still change who I am.
+```
+
+<details>
+<summary><b>Expected result</b></summary>
+
+Two different names after "Browsing as", each kept after a reload. In the run, Codex again said a live Chrome check was still pending.
+
+<img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/258/198/original/2-slice1-header-tab1.png?1796634155">
+
+<img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/258/199/original/2-slice1-header-tab2.png?1796634157">
+
+</details>
+
+**Acceptance check.** Two tabs, two names at the top right.
+
+**If it goes wrong.** Both tabs show the same name. You used Duplicate Tab, which copies the first tab's saved user, so open each one with a plain new tab and type the address. Or the two tabs picked the same user by chance. The prompt asks for a random user, and with ten users that happens about 1 time in 10. Choose another user in one tab's switcher. In the run Codex also made a new tab skip users that open tabs already have, so it did not happen there.
+
+:::
+
+:::info
+
+**Why anyone can bid as anyone.** The page sends the chosen user's id, `bidderId`, with every bid, and the server takes it as given. Nothing checks who is really at the keyboard. Today's idea says a rule works only if something checks it, and here nothing does. That is fine with made-up users. A real app checks who signed in before it trusts the id, and the run's `GRILL.md` says the same, that the switcher is not a sign-in.
+
+:::
+
+<a id="p2-c015"></a>
+
+### 2.4 Commit slice 1
+
+Slice 1 works, with one user per tab. Commit it before slice 2 starts, so you have a working point to come back to.
+
+:::success
+
+**Instructor demo.** On the shared screen.
+
+1. Post these commands in the chat, then commit your slice 1 with them.
+
+   ```bash
+   cd ~/codex-course/workshop
+   git add -A
+   git commit -m "Part 2 slice 1: users and auctions from the database"
+   ```
+2. Run `git log --oneline -1` to show the commit.
+
+**Fallback.** Read the run's result in the activity below.
+
+:::
+
+:::success
+
+**Learner activity.** In the Terminal app.
+
+```bash
+cd ~/codex-course/workshop
+git add -A
+git commit -m "Part 2 slice 1: users and auctions from the database"
+```
+
+<details>
+<summary><b>Expected result</b></summary>
+
+One line with the commit's id, then a count of files changed. The run's commit changed about 30 files.
+
+</details>
+
+**Acceptance check.** `git log --oneline -1` shows your message.
+
+**If it goes wrong.** `nothing to commit` means slice 1 is not in this folder. Check the files went into `part-2-create-auction-and-bid`. `Please tell me who you are` means Git does not know your name yet. Run these two lines with your own name and email, then commit again.
+
+```bash
+git config --global user.name "Your Name"
+git config --global user.email "you@example.com"
+```
+
+:::
+
+:::info
+
+**Why commit after every slice.** A commit is a point you can go back to. If slice 2 goes wrong, you return to a slice 1 you checked, not to an empty folder.
+
+:::
+
+<a id="p2-c016"></a>
+
+Slice 1 shows auctions from the database, and each tab is a different person. Nobody can post an auction or place a bid yet.
+
+<a id="p2-c017"></a>
+
+## 3. Lab 3, posting, bids, and proving the rules yourself
+
+*1:25-2:20 · 55 min. Workbook topic · Lab 3: slices 2 and 3, the sell form and bids*
+
+<span style="color: violet;">**The question:**</span> Slices 2 and 3 add posting and bids. How do you know the bid rules really hold?
+
+This lab builds slice 2, posting an auction, then slice 3, bids and the bid history. Then you test the bid rules yourself.
+
+:::warning
+
+<span style="background-color: red;"> **[Note to Instructor]:** </span> Learners build and check slices 2 and 3 on their own, with the same checks as slice 1. Send the same prompts in your own chat, so your Part 2 is ready for the demos in 3.3 and Lab 4. Walk the room and help. Show only what is new, the two-tab check and the half-cent bid in 3.3.
+
+:::
+
+<a id="p2-c018"></a>
+
+### 3.1 Slice 2, post an auction
+
+:::success
+
+**Learner activity.** Send this in the same Codex chat. While it works, run `cd ~/codex-course/workshop && git status --short` in the Terminal app now and then to see which files change. `M` is a changed file, `??` a new one.
+
+```text
+Slice 1 is checked and committed. Build slice 2 now. Stop when it is done so I can check it in the browser.
+```
+
+<details>
+<summary><b>Expected result</b></summary>
+
+The run added `server/src/publish-auction.ts` (a new `POST /api/auctions` route with a Zod check) and its test, a new `web/src/components/PublishAuction.tsx` and a **Post auction** link in the header. Chrome still would not open from its sandbox, so it checked the form in a Chromium browser inside Docker. Its summary began like this.
+
+> **Slice 2 is ready for browser review.** You can now publish an auction as the tab's active user. The API validates the form, stores the opening price in cents and the scheduled end as a UTC timestamp, and sends you straight to the new listing.
+
+</details>
+
+:::
+
+:::success
+
+**Learner activity.** Now post one yourself. Click **Post auction** under the search box and fill in the form.
+
+<span style="color: green;">**Step 1:**</span> Type the opening price with three decimals, such as `20000.005`, and click **Publish auction**.  
+<span style="color: green;">**Step 2:**</span> Change it to `20000` and click **Publish auction** again.
+
+<details>
+<summary><b>Expected result</b></summary>
+
+The first try is refused with a message, and everything else you typed stays, as in the first picture. The second opens the new auction's page, with your user as the seller, the price you typed and the time left, as in the second.
+
+<img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/258/202/original/3-slice2-sell-error.png?1796634164">
+
+<img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/258/201/original/3-slice2-posted.png?1796634161">
+
+</details>
+
+**Acceptance check.** Reload the page. The auction is still there, because it is a row in the database now. In the run, $20,000 was stored as `2000000` in `opening_price_cents`.
+
+**If it goes wrong.** The form refuses a good price too. Read the message, and tell Codex what you typed and what it said. You see auctions you did not post, such as "QA Networking Listing", so Codex posted its own while testing. That is normal.
+
+:::
+
+:::success
+
+**Learner activity.** Read slice 2's diff, then commit. In the Codex app, click **Summary**, then the `workshop · main` row under **Changes**, and choose **Uncommitted**, as in 2.1. Read in the same order, a new migration if there is one, then the new route, then its test. Then, in the Terminal app.
+
+```bash
+cd ~/codex-course/workshop && git add -A && git commit -m "Part 2 slice 2: post an auction"
+```
+
+<details>
+<summary><b>Expected result</b></summary>
+
+In the run slice 2 changed 12 files and added no migration. The new route is `server/src/publish-auction.ts`, with its test beside it, and the form is `web/src/components/PublishAuction.tsx`.
+
+</details>
+
+**Acceptance check.** You can point at the Zod check near the top of the new route, `publishBody` in the run, which lists every field the form may send, and `git log --oneline -1` shows your commit.
+
+**If it goes wrong.** The diff shows a change you did not ask for, such as a seeded user removed. Ask Codex why before you commit, and commit only when the answer makes sense.
+
+:::
+
+<a id="p2-c019"></a>
+
+### 3.2 Slice 3, bids and the bid history
+
+Posting works and is committed. Slice 3 adds bids, the part today's question is about. First, one check from Lab 2. `GRILL.md` should match what was built. In the run Codex had already changed its users line to one user per tab, during the change in Lab 2. Open yours and check the users line.
+
+:::success
+
+**Learner activity.** In the same chat. If your `GRILL.md` still says one user for the whole browser, start the message with `GRILL.md still says the user is kept for the whole browser. Change it to say each browser tab gets its own user.`
+
+```text
+Slice 2 is checked and committed. Build slice 3 and stop when it is done so I can test the bid rules in the browser.
+```
+
+- **While it builds**, turn on the context meter. Open Settings with `Cmd+,`, stay on **General**, scroll to **Composer** and switch on **Show context usage**, as in the first picture. A small circle appears next to the model name. Hover over it, as in the second picture. It comes from a shorter chat, so yours will show more tokens used.
+
+<img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/258/249/original/3-context-setting.png?1796638583">
+
+<img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/258/248/original/3-context-meter.png?1796638581">
+
+<details>
+<summary><b>Expected result</b></summary>
+
+The run's summary began like this.
+
+> **Slice 3 is ready for browser review.** Bids persist in PostgreSQL. The API rejects self-bids and requires every bid to be at least **$1.00 above the opening price or current bid**. Accepted bids immediately update the price, leader, count, and latest ten bids. Other tabs see the updates on refresh. Bids still work after the scheduled end; deadline enforcement and concurrency protection remain deferred.
+
+</details>
+
+**Acceptance check.** `GRILL.md`'s users line says one user per tab. The summary names the $1 rule and the seller rule, and says two bids at once are not handled yet. The meter shows how full the chat is, in tokens. In the run, the chat held about 143,000 tokens after the grill and three slices, close to a third of the 475,000 the meter counts.
+
+**If it goes wrong.** You cannot find the switch. Type `context` in the search box at the top of Settings and click **Show context usage**.
+
+:::
+
+:::info
+
+**Why the meter matters.** Every message sends the whole chat to the model again, Class 1's lesson. A full chat costs more per message and the model starts to lose track of early details. When it is high, type `/comp` and pick **Compact**, as in the picture, and Codex replaces the history with a short summary. Lab 4 starts a new chat anyway.
+
+<img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/258/247/original/3-compact-menu.png?1796638579">
+
+:::
+
+<a id="p2-c020"></a>
+
+### 3.3 Prove the rules yourself, in two tabs
+
+Codex says its tests cover the rules. Its tests send one request at a time from code. You check them as two people, in the browser.
+
+:::success
+
+**Instructor demo.** Show the two-tab check once, on an auction you posted. The room does the same on their own auction after you.
+
+1. In tab 1, open your auction as its seller.
+2. Open a plain new tab, paste the same address, and check the name at the top right is someone else.
+3. In tab 2, bid the opening price, then the opening price plus 99 cents, then plus $1. Read each message aloud.
+4. In tab 1, bid $1 above the current price as the seller, and read the refusal aloud.
+5. Reload tab 1. It shows the new price and bidder.
+
+**Fallback.** Show the run's three pictures in the activity below.
+
+:::
+
+:::success
+
+**Learner activity.** In Chrome.
+
+<span style="color: green;">**Step 1:**</span> **Tab 1, the seller.** Open the auction you posted in 3.1. Your name at the top right must be the seller's. If it is not, choose the seller in the switcher there.  
+<span style="color: green;">**Step 2:**</span> **Tab 2, a bidder.** Open a plain new tab with `Cmd+T`, not Duplicate Tab, and paste the same address. Check the name at the top right is someone else.  
+<span style="color: green;">**Step 3:**</span> In tab 2, bid exactly the opening price. Then the opening price plus 99 cents. Then plus $1.  
+<span style="color: green;">**Step 4:**</span> As the seller, in tab 1, bid $1 above the current price.  
+<span style="color: green;">**Step 5:**</span> Reload tab 1.
+
+<details>
+<summary><b>Expected result</b></summary>
+
+In the run, on an auction opening at $20,000, bids of 20000 and 20000.99 were refused with "Bid at least $20,001.00.", as in the first picture. A bid of 20001 was accepted and showed in the bid history with the bidder, the amount and the time, the second picture. The seller's bid was refused with "You cannot bid on your own auction.", the third. After the reload, tab 1 showed $20,001 and the same bidder, because both tabs read the same rows.
+
+<img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/258/205/original/3-slice3-too-low.png?1796634169">
+
+<img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/258/203/original/3-slice3-history.png?1796634166">
+
+<img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/258/204/original/3-slice3-seller.png?1796634167">
+
+</details>
+
+**Acceptance check.** All three refusals and one acceptance, and the bid in the history in both tabs.
+
+**If it goes wrong.** Tab 2 shows the seller's name, so you duplicated the tab. Open a plain new tab, or pick another user in the switcher. A bid $1 above is refused, so the price changed. Read the minimum in the message and bid that.
+
+:::
+
+:::success
+
+**Instructor demo.** Show that the API refuses a bad bid even with no page at all. You send a bid with half a cent, which the page can never send, straight to the server.
+
+1. Copy your auction's id from tab 1's address. It is the long code after `/items/`.
+2. In the Terminal app, run this with your id in place of the run's. Set `bidderId` to any user who is not the seller, from 1 to 10.
+
+   ```bash
+   curl -s -X POST localhost:3102/api/auctions/72810997-c480-4303-b8e4-e3a70de3ad1a/bids -H "content-type: application/json" -d '{"bidderId":3,"amount":"20001.505"}'
+   ```
+
+<details>
+<summary><b>Expected result</b></summary>
+
+The run's reply. The status was 400, which means the server understood the request and the rules said no.
+
+```text
+{"error":"Enter a bid amount in USD with up to two decimal places."}
+```
+
+</details>
+
+**Fallback.** Show the output above.
+
+:::
+
+:::warning
+
+<span style="background-color: red;"> **[Note to Instructor]:** </span> Each Codex run names the bid's fields its own way, so the command above may not fit your route. A reply such as "The API requires `amountCents` as an integer" means your route takes whole cents as a number, as the morning's Zod demo in 3.5 did. Nothing is broken. The route refused the request because its field has another name.
+
+<span style="color: green;">**Step 1:**</span> See which fields your bid route takes. Open the bid route's file in VS Code, from the Terminal app. In the run it is `auction-bids.ts`.
+
+   ```bash
+   code ~/codex-course/workshop/part-2-create-auction-and-bid/server/src/auction-bids.ts
+   ```
+
+   If your Part 2 has no such file, open the file under `server/src` with `bid` in its name that does not end in `.test.ts`. If there is none, the route is in `server/src/app.ts`. Near the top, find the Zod rule that lists `bidderId`. The line under `bidderId` is the amount's field. In the run it was `amount`, dollars as text, lines 8 to 11.
+
+   ```ts
+   const bidBody = z.strictObject({
+     bidderId: z.int({ error: 'Choose a valid user before bidding.' }).min(1).max(2_147_483_647),
+     amount: usdCents('a bid amount'),
+   });
+   ```
+
+   In an earlier run the route was in `server/src/app.ts`, and the field was `amountCents`, a whole number of cents, lines 18 to 21.
+
+   ```ts
+   const bidInputSchema = z.object({
+     bidderId: z.number().int().positive(),
+     amountCents: z.number().int().positive().max(100_000_000),
+   }).strict();
+   ```
+<span style="color: green;">**Step 2:**</span> Put your route's field name in the command above, keep half a cent, and send it again. For `amountCents`, half a cent is `2000150.5`.  
+<span style="color: green;">**Step 3:**</span> Tell the room their command may need the same change. If you cannot find the rule, ask Codex in the chat `Which JSON fields does the bid route take?`
+
+:::
+
+The amount goes in as dollars in quotes, which looks like the text the morning's Zod demo refused. That demo took whole cents as a number. The run's route takes dollars as text instead, and its Zod check, `usdCents` in the next step, turns them into whole cents and refuses more than two decimal places. Both are Zod checks, written two ways. Sent as a number, `20001.5`, this route says `Invalid input: expected string, received number`.
+
+:::success
+
+**Learner activity.** Read slice 3's diff, then commit.
+
+<span style="color: green;">**Step 1:**</span> Open **Uncommitted** in the Changes pane again. This time there is a migration, so read it first, then the bid route, then its test.  
+<span style="color: green;">**Step 2:**</span> The morning promised the server's Zod check in the bid route. Open the bid route's file in the Changes pane. In the run it was `server/src/auction-bids.ts`, inside `part-2-create-auction-and-bid`. Yours may have another name, so pick the new file under `server/src` with `bid` in its name that does not end in `.test.ts`. The check is near the top. In the run it was this.
+
+```ts
+const bidBody = z.strictObject({
+  bidderId: z.int({ error: 'Choose a valid user before bidding.' }).min(1).max(2_147_483_647),
+  amount: usdCents('a bid amount'),
+});
+```
+
+<span style="color: green;">**Step 3:**</span> Commit, in the Terminal app.
+
+```bash
+cd ~/codex-course/workshop && git add -A && git commit -m "Part 2 slice 3: bids and bid history"
+```
+
+<details>
+<summary><b>Expected result</b></summary>
+
+In the run slice 3 changed 10 files. The migration is `server/migrations/003_bids.sql`, the route `server/src/auction-bids.ts` with its test, and the bid box `web/src/components/BidPanel.tsx`.
+
+</details>
+
+**Acceptance check.** The bids table stores the amount in a whole-cents column, you can point at the Zod check, and `git log --oneline -1` shows your commit.
+
+**If it goes wrong.** The bid amount column is `numeric` or has no `_cents`. Tell Codex `Store bid amounts as whole cents in an integer column, as GRILL.md says. Change the migration, then run npm run db:reset.` before you commit. As in Lab 2, the reset builds the database again from the changed file. It also deletes the auction you posted and its bids, which nothing later needs, because the war posts its own auction.
+
+:::
+
+<a id="p2-c021"></a>
+
+Part 2 works, and every rule held. But every check so far, Codex's tests and your two tabs, sent one bid at a time.
+
+<a id="p2-c022"></a>
+
+## 4. Lab 4, find the gap, then ask for a test before any fix
+
+*2:20-2:50 · 30 min. Workbook topic · Lab 4: find the gap, set up Playwright*
+
+<span style="color: violet;">**The question:**</span> Where is the gap in your own bid route, and what do you ask Codex for before it touches it?
+
+<a id="p2-c023"></a>
+
+### 4.1 Find read, check, save in your route
+
+:::success
+
+**Instructor demo.** On the shared screen.
+
+1. Post this command in the chat, and open your Part 2 in VS Code with it.
+
+   ```bash
+   code ~/codex-course/workshop/part-2-create-auction-and-bid
+   ```
+2. Search for `INSERT INTO bids` and read your route from its top down to that line, aloud.
+3. Point at the read, the check and the save. Ask the room where a second bid could slip in. Then the room finds the same three steps in their own route.
+
+**Fallback.** Show the run's code and picture in the activity below.
+
+:::
+
+:::success
+
+**Learner activity.** Find the bug yourself before you ask Codex. In the Terminal app, run this to see Part 2 in VS Code.
+
+```bash
+code ~/codex-course/workshop/part-2-create-auction-and-bid
+```
+
+- Press `Cmd+Shift+F` and search for `INSERT INTO bids`. Open the file it finds and read the bid route from its top down to that line.
+
+<details>
+<summary><b>Expected result</b></summary>
+
+The run's route, in `server/src/auction-bids.ts`, cut to its steps. `readBidState` reads the highest bid so far, or the opening price if there is none, and adds $1 to get the minimum. The picture below the code shows the search in the run's Part 2, with the line it found.
+
+```ts
+const state = await readBidState(pool, slug);              // 1. read the price
+...
+if (amount < state.minimumBidCents) {                      // 2. check the bid
+  return reply.code(400).send({ error: `Bid at least ${dollars.format(state.minimumBidCents / 100)}.` });
+}
+const inserted = await pool.query(`
+  INSERT INTO bids (auction_slug, bidder_id, amount_cents)
+  SELECT $1, id, $2 FROM users WHERE id = $3
+`, [slug, amount, bidderId]);                              // 3. save it
+```
+
+<img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/258/361/original/4-1-search.png?1796658049">
+
+</details>
+
+**Acceptance check.** Your names and line numbers will differ. The order will not, read the price, check, save, as separate steps. You can point at the read, the check and the save, and say where a second bid could slip in.
+
+**If it goes wrong.** The search finds nothing. Search for `INSERT INTO` alone, and pick the file whose table holds bids.
+
+:::
+
+In the run each step is its own query. Your route may wrap them in `BEGIN` and `COMMIT`. That makes the steps all or nothing, so a crash halfway saves nothing. It does not make a second request wait before it reads the price. So the gap from the morning is there either way. Week 3 closes it.
+
+<a id="p2-c024"></a>
+
+### 4.2 A new chat, and one question
+
+Finding the race is a new piece of work, so it gets a new chat. The decisions Codex needs are in files, `GRILL.md`, `AGENTS.md` and the code, so nothing is lost.
+
+:::success
+
+**Instructor demo.** Open a new chat in your `workshop` project. Say why. Finding the race is new work, and the decisions it needs are already in files, `GRILL.md`, `AGENTS.md` and the code.
+
+1. Post this question in the chat, and send it in your new chat at the same moment as the room.
+
+   ```text
+   In part 2, do you see a problem with bid concurrency? Answer only. Do not change any code yet.
+   ```
+2. Read Codex's answer aloud and match it to the read and the check from 4.1.
+
+**Fallback.** Show the run's answer in the activity below.
+
+:::
+
+:::success
+
+**Learner activity.** In the Codex app, under **Projects**, click **workshop**, then **New chat**. Send this. "Concurrency" means two things happening at the same time. The prompt does not say where the bug is, so Codex's answer shows whether it understands the code.
+
+```text
+In part 2, do you see a problem with bid concurrency? Answer only. Do not change any code yet.
+```
+
+<details>
+<summary><b>Expected result</b></summary>
+
+The run's answer, in the Codex app. Codex worked for 8 seconds.
+
+<img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/258/264/original/4-2-app-answer.png?1796641313">
+
+</details>
+
+**Acceptance check.** Codex names the read and the check, the same gap you found in 4.1, and no file changed. If yours also names a fix, such as locking the auction's row, that is Week 3's work, so leave it.
+
+**If it goes wrong.** Codex says what it will do, then stops without an answer. Send `Go on.` Codex offers to fix it, or starts to. Press Stop and say `Do not fix it yet.`
+
+:::
+
+<a id="p2-c025"></a>
+
+### 4.3 Ask for the test first
+
+Codex found the same gap you did. Before anything changes, you want a test that shows the gap, and fails because of it.
+
+:::success
+
+**Instructor demo.** On the shared screen.
+
+1. Post this prompt in the chat. It is long on purpose. Read it out once, a sentence at a time, so learners know what each sentence asks for.
+
+   ```text
+   Do not fix it yet. First reproduce it with a headed Playwright test called the bidding war, in part 2. Use Google Chrome. Open four browser windows, tiled on the screen so I can watch. Window 1 is the seller and posts an auction that ends in 20 seconds. Windows 2, 3 and 4 are three other users. They bid on it at the same moments, and at different moments, until it ends. The pass rule is that no two accepted bids on that auction share an amount, so the test must fail while the bug is there. Add an npm script to run it. Do not change the bid route. Do not run the bidding war test. I will run it myself.
+   ```
+2. Send it in your own chat at the same moment as the room.
+3. If an approval card appears on your screen, read aloud what it asks before you click.
+
+**Fallback.** Show the run's picture in the activity below.
+
+:::
+
+:::success
+
+**Learner activity.** In the same chat.
+
+```text
+Do not fix it yet. First reproduce it with a headed Playwright test called the bidding war, in part 2. Use Google Chrome. Open four browser windows, tiled on the screen so I can watch. Window 1 is the seller and posts an auction that ends in 20 seconds. Windows 2, 3 and 4 are three other users. They bid on it at the same moments, and at different moments, until it ends. The pass rule is that no two accepted bids on that auction share an amount, so the test must fail while the bug is there. Add an npm script to run it. Do not change the bid route. Do not run the bidding war test. I will run it myself.
+```
+
+<details>
+<summary><b>Expected result</b></summary>
+
+Codex writes the test, adds an npm script and stops, without running the war. In the run it worked for about five minutes. The test is `server/e2e/bidding-war.playwright.ts`, with a helper, `server/e2e/chrome-windows.ts`, that opens and tiles the four windows, and the npm script is `test:bidding-war`. Codex ran the 22 tests Part 2 already had and a TypeScript check, but not the war. Your file names will differ. The picture shows the run's summary and the files it changed.
+
+<img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/258/644/original/4-3-test-written.png?1796737886">
+
+</details>
+
+**Acceptance check.** Codex says the bidding war test was not run, and the bid route is not in its list of changed files. In VS Code, Part 2's `package.json` has a new script, and there is a new test file. Search it for the pass rule, or ask Codex `Where in the test is the pass rule?` It should compare the accepted amounts and fail when two match. In the run it was near the end of the test, a query for amounts accepted more than once and a check that the list is empty.
+
+**If it goes wrong.** Codex changed the bid route, the file you read in 4.1. Say `Undo your change to the bid route. Change only the test.` The pass rule is the other way round, so the test passes when duplicates are found. Say `The test must fail when two accepted bids share an amount.` An approval card appears for the install. Read what it asks and click **Allow once**, as on the cards in Class 5, since it is what you asked for. Codex runs the war anyway. Let it finish, and run it yourself in Lab 5.
+
+:::
+
+:::info
+
+**Why ask for the test before the fix.** A fix with no failing test cannot be checked. You would have only Codex's word that the race is gone. A test that fails now, and passes after Week 3's fix, is the proof. Codex has not run it. You run it yourself next, so you watch it and read the result with your own eyes.
+
+:::
+
+---
+title: Quiz BEGIN and COMMIT
+description: Knowledge check on database transactions and isolation levels.
+duration: 60
+card_type: quiz_card
+---
+
+# Question
+The bid route reads, checks and saves between `BEGIN` and `COMMIT`, at PostgreSQL's default setting. Two bids of $101 reach a $100 auction together. What happens?
+
+# Choices
+- [ ] `A. The second request waits for the first`
+- [x] `B. Both read $100, and both are saved`
+- [ ] `C. The second COMMIT is refused`
+- [ ] `D. Both bids are rolled back`
+
+---
+title: Quiz Explanation
+description: Explanation of quiz 
+duration: 60
+card_type: cue_card
+---
+
+## <span style="color: skyblue;">Quiz 4.4 Answer and Explanation</span>
+
+**Q1, B.** `BEGIN` and `COMMIT` make the three steps all or nothing, so a crash halfway saves nothing. They do not make the second request wait before it reads, so both read $100 and both pass the check. Week 3 closes that gap. C happens only at a stricter setting than the default, called Serializable, and D only when something errors.
+
+
+---
+title: Lab 5, four bidders at once
+description: Lab 5, four bidders at once
+duration: 300
+card_type: cue_card
+---
+
+## <span style="color: skyblue;">5. Lab 5, four bidders at once</span>
+
+*2:50-3:30 · 40 min. Workbook topic · Lab 5: the bidding war*
+
+<span style="color: violet;">**The question:**</span> What happens when four people bid on one auction at the same moment?
+
+<a id="p2-c028"></a>
+
+### 5.1 Run the war yourself
+
+:::success
+
+**Instructor demo.** Run the war on the shared screen before the room does.
+
+1. Post these two commands in the chat. Start Part 2 with the first, in a new Terminal window, if it is not running.
+
+   ```bash
+   cd ~/codex-course/workshop/part-2-create-auction-and-bid && npm start
+   ```
+2. Run the war with the second, in a second Terminal window. Keep your hands off the mouse while the four windows bid.
+
+   ```bash
+   cd ~/codex-course/workshop/part-2-create-auction-and-bid && npm run test:bidding-war
+   ```
+3. When it fails, read the repeated amounts aloud. If it stops before any bid, that is 5.2, so go there with the room. Then the room runs their own.
+
+**Fallback.** Show the run's picture and output in the activity below.
+
+:::
+
+:::success
+
+**Learner activity.** Close or hide other windows, so the four new ones are not behind anything.
+
+<span style="color: green;">**Step 1:**</span> Part 2 must be running. If it is not, start it in a new Terminal window and leave that window open.
+
+```bash
+cd ~/codex-course/workshop/part-2-create-auction-and-bid && npm start
+```
+
+<span style="color: green;">**Step 2:**</span> Open a second Terminal window with `Cmd+N` and run the script Codex added. Its name is in Codex's summary and in Part 2's own `package.json`, the one at the top of `part-2-create-auction-and-bid`, not the one inside `server`. In the run it was `test:bidding-war`.
+
+```bash
+cd ~/codex-course/workshop/part-2-create-auction-and-bid && npm run test:bidding-war
+```
+
+<span style="color: green;">**Step 3:**</span> Keep your hands off the mouse while it runs. The four windows stay open at the end, as in the picture, which is from an earlier run.
+
+<img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/258/251/original/5-war-windows.png?1796638588">
+
+<details>
+<summary><b>Expected result</b></summary>
+
+Four windows open, the seller posts an auction and bids go in for 20 seconds. Then the test fails. The run's first try stopped before any bid, which is 5.2. Its second try, after that fix, ended like this, cut.
+
+```text
+Watching http://localhost:5102/items/d01bb249-6358-430a-aeb4-db09276e5be1 until 2026-12-08T13:47:00.324Z
++4s $101.00: Decommissioned Dreams, Heap & Sons, Bare Metal Matchmakers
++7s $102.00: Decommissioned Dreams
++10s $103.00: Heap & Sons
++13s $104.00: Decommissioned Dreams, Heap & Sons, Bare Metal Matchmakers
++18s $105.00: Bare Metal Matchmakers
+...
+  AssertionError [ERR_ASSERTION]: Duplicate accepted bids: $101.00 (3 accepted), $104.00 (3 accepted)
+...
+npm error Lifecycle script `test:bidding-war` failed with error:
+```
+
+</details>
+
+**Acceptance check.** The output ends with a failure that names repeated amounts. In the run, the three bidders sent the same amount at once twice, at $101 and $104, and all three bids were accepted each time. Only one should have been.
+
+**If it goes wrong.** The test stops with a timeout or another error before any bid is saved. The test is wrong, not the race. Ask Codex to fix the test, as the next step shows. `Port 5102 is already in use` when you start Part 2, so it is already running. Go straight to the second command.
+
+:::
+
+<a id="p2-c029"></a>
+
+### 5.2 When the test itself is wrong
+
+In the run, the first try failed for the wrong reason, after two seconds. To choose the seller, the test looked for the seller's name in the user switcher and found it twice, once in the bar and once in the list of users. It stopped before any bid was sent. Codex never ran the test, so this is the first time anyone sees it fail, and telling the two kinds of red apart is your job. A red test proves something only when it fails for the reason it was written for.
+
+:::success
+
+**Learner activity.** If your test failed before any bid, paste its error into the same chat and say where it stopped, in this shape. Here is an example.
+
+```text
+I ran npm run test:bidding-war myself. It stopped with "strict mode violation: locator('.user-switcher').getByText('North Loop Compute', { exact: true }) resolved to 2 elements" at line 13, while it was choosing the seller, before any bid was sent. Fix the test, not the bid route. I will run it again myself.
+```
+
+<details>
+<summary><b>Expected result</b></summary>
+
+One round of fixing was enough. Codex changed the test to match only the name in the bar, and left the bid route alone. Then the test failed for the right reason, as in 5.1.
+
+</details>
+
+**Acceptance check.** Every fix message ends with "Fix the test, not the bid route". This lists what changed since your slice 3 commit. It must not list the bid route. New files show `??` in front. The second box shows what it listed in the run, with the route untouched.
+
+```bash
+cd ~/codex-course/workshop && git status --short
+```
+
+```text
+ M part-2-create-auction-and-bid/README.md
+ M part-2-create-auction-and-bid/package-lock.json
+ M part-2-create-auction-and-bid/package.json
+ M part-2-create-auction-and-bid/server/package.json
+?? part-2-create-auction-and-bid/server/e2e/
+```
+
+**If it goes wrong.** Codex keeps failing at tiling. Leave the windows untiled. The pass rule is what matters.
+
+:::
+## <span style="color: skyblue;">The proof, in the bid history</span>
+
+:::success
+
+**Instructor demo.** On the shared screen.
+
+1. In one of your four windows, scroll down to **Bid history** and point at the repeated amounts.
+2. Post this command in the chat, commit with it, and read the message aloud.
+
+   ```bash
+   cd ~/codex-course/workshop && git add -A && git commit -m "Part 2: bidding war test fails on duplicate accepted bids"
+   ```
+
+**Fallback.** Show the run's bid history picture in the activity below.
+
+:::
+
+:::success
+
+**Learner activity.** The four windows are still open on the war's auction. In any of them, scroll down to **Bid history**. Take a screenshot of it with `Cmd+Shift+4` and drag over the list. Keep it. It is your record of the bug before Week 3 fixes it, because the commit saves the test, not what you saw. Then commit, with the reason in the message.
+
+```bash
+cd ~/codex-course/workshop && git add -A && git commit -m "Part 2: bidding war test fails on duplicate accepted bids"
+```
+
+<details>
+<summary><b>Expected result</b></summary>
+
+The run's bid history, newest first. Three bidders at $104 in the same second, and three at $101.
+
+<img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/258/645/original/5-war-history-2.png?1796737889">
+
+</details>
+
+**Acceptance check.** Two or more bids at one amount in your screenshot, and the commit in `git log --oneline -1`.
+
+**If it goes wrong.** You closed the windows. In Chrome, go to `http://localhost:5102`, search for `bidding war` and open the one marked **Scheduled end passed**. None is marked, so the test stopped before the clock started, and you go back to 5.2. Several are marked, from earlier runs. Open the auction address printed on the first line of the output.
+
+:::
+
+:::info
+
+**Why three bids at $104 prove the race.** Each bid had to be at least $1 above the price it read. Three bids at $104 means three requests read $103 before any of them saved. The test is red because of the race, and the same test turns green only when the race is gone. Week 3 fixes the route and runs this test again.
+
+:::
+
+**What this test cannot see.** The test fails only when two accepted bids have the same amount. The race can also break the $1 rule with different amounts, and then the test passes. Here is an example, with the price at $100.
+
+<style>
+  th { background-color: #1e3a8a !important; color: white !important; }
+  td:nth-child(2) { font-weight: bold; }
+</style>
+
+| Step | Bidder A | Bidder B |
+| --- | --- | --- |
+| 1 | Reads the price, $100 | Reads the price at the same moment, $100 |
+| 2 | Bids $101. The check needs at least $101, so it passes. Saved | Bids $101.50. Its check also uses the old $100, so it passes. Saved |
+
+The bid history shows $101, then $101.50, only 50 cents more, which breaks the $1 rule. The two amounts are different, so the test does not notice.
+
+So a stronger test checks each accepted bid against the bid saved just before it. Each must be at least $1 more. You can try this stronger test in [section 7.2](#p2-c037), the Extend at the end of the day.
+
+:::warning
+
+<span style="background-color: red;"> **[Note to Instructor]:** </span> The bid history picture was taken after the run, in a separate browser, from the auction address the run printed.
+
+:::
+
+<a id="p2-c031"></a>
+
+Two people won the same item, in fact three. The six checks are on the board.
+
+<a id="p2-c032"></a>
+
+---
+title: Debrief, and how teams decide an agent is done
+description: Debrief, and how teams decide an agent is done
+duration: 300
+card_type: cue_card
+---
+
+## 6. Debrief, and how teams decide an agent is done
+
+*3:30-3:50 · 20 min. Workbook topic · Debrief, and how teams do it*
+
+<span style="color: violet;">**The question:**</span> Which of the six checks passed, and how do teams decide when an agent's work is done?
+
+:::warning
+
+<span style="background-color: red;"> **[Note to Instructor]:** </span> Tick the six checks on the whiteboard one by one, with a show of hands for each. Check 5 is the one to stop on. A red test is the day's result, not a failure.
+
+:::
+
+<a id="p2-c033"></a>
+
+### 6.1 Can two people win the same item?
+
+:::info
+
+**Ask the room.** Codex's own tests passed all day, and the page refused every bad bid you tried. So why did the bidding war find two winners?
+
+<details>
+<summary><b>Expected answers and common mistakes</b></summary>
+
+Every check today ran one bid at a time, Codex's tests and your two tabs both. One at a time, the route reads the new price each time, so the rules hold. The war sent bids together, so two requests read the same price before either saved. A rule holds only where something checks it, and nothing checked two bids at once until the war did.
+
+**Common mistake.** "The tests were wrong." They were right about what they checked. They did not check this.
+
+</details>
+
+:::
+
+<a id="p2-c034"></a>
+
+### 6.2 How teams do it
+
+Every check before the war sent one bid at a time, so each one passed while the bug was there. The war found it because it was written to send bids together. Teams that ship with coding agents decide when work is done the same way, with checks they choose, not the agent's word. They work the way you did today, at a larger size.
+
+1. **A written spec before code.** Your `GRILL.md`. Teams keep it in the project, so every chat and every person reads the same decisions.
+2. **A test suite that decides done.** A feature is done when its tests pass, not when the agent says so. A bug is first written as a failing test, then fixed, and the same test shows the fix.
+3. **Tests that act like real users.** On a real auction, many people bid at the same moment. A test that sends one bid at a time never does that, so it cannot find a race. Teams add tests that send bids at the same moment on purpose, as the war does.
+
+:::info
+
+**Why your red test can go on main.** Your workshop project is yours alone, so a red commit there blocks nobody. Teams share one main branch and keep it green. They mark a known failure as expected with Playwright's <span style="background-color: blue;">**Playwright test fail**</span>: [test.fail()](https://playwright.dev/docs/api/class-test#test-fail), with a link to the bug report, or keep the test on its own branch until the fix is ready. Week 3 turns this test green.
+
+:::
+
+:::info
+
+**Why teams fear this bug in particular.** A race passes every normal test and shows only under load, often in production. <span style="background-color: blue;">**PortSwigger race conditions**</span>: [PortSwigger's guide to race conditions](https://portswigger.net/web-security/race-conditions) lists real attacks that use the same read, check, save gap to redeem a gift card or a discount code more than once. An auction that sells one GPU to two people is the same bug.
+
+:::
+
+<a id="p2-c035"></a>
+
+---
+title: Catch up, then go further
+description: Catch up, then go further
+duration: 300
+card_type: cue_card
+---
+
+
+## 7. Catch up, then go further
+
+*3:50-4:30 · 40 min. Workbook topic · Buffer, checkpoint catch-up and Extend*
+
+<span style="color: violet;">**The question:**</span> How does anyone behind reach the same point, and what can the rest do next?
+
+:::warning
+
+<span style="background-color: red;"> **[Note to Instructor]:** </span> Help anyone behind first. The order that matters most is Part 2 committed with bids working, then the bidding-war test.
+
+:::
+
+<a id="p2-c036"></a>
+
+### 7.1 Catch up from the reference copy
+
+:::success
+
+**Learner activity.** Only if your Part 2 is broken or more than one lab behind. First stop your own Part 2 with `Ctrl+C` in its Terminal window, because both use the same ports. Then, in the Terminal app, replace your Part 2 with the finished one from the reference copy, and start it.
+
+```bash
+cd ~/codex-course/workshop
+rm -rf part-2-create-auction-and-bid
+cp -R ../reference/part-2-create-auction-and-bid ./
+git add -A && git commit -m "Catch up: Part 2 from the reference copy"
+cd part-2-create-auction-and-bid && npm install && npm run db:reset && npm start
+```
+
+- `npm run db:reset` deletes your own Part 2 database and builds the reference one, because both use the same database name. Leave that window open. Then check it in Chrome as in Labs 2 and 3. Two plain new tabs show two names, a bid below the minimum is refused and a bid $1 above is accepted.
+
+<details>
+<summary><b>Expected result</b></summary>
+
+Part 2 at `http://localhost:5102`, with a Sell link, bids and a bid history.
+
+</details>
+
+**Acceptance check.** In two plain new tabs, a bid $1 above the price is accepted and shows in the bid history.
+
+**If it goes wrong.** `relation "users" already exists`, you skipped `npm run db:reset`. Run it, then `npm start`. `cp` says No such file or directory, so you do not have the reference copy. Run `cd ~/codex-course && git clone https://github.com/schneidenbach/master-dot-dev-codex-course-live.git reference` and try again.
+
+:::
+
+:::warning
+
+<span style="background-color: red;"> **[Note to Instructor]:** </span> The reference copy has its own bidding-war test, `npm run test:bidding-war`. It is set to run in Microsoft Edge, so skip it on a laptop with only Chrome. Its pass rule is the other way round from today's. It passes when it finds duplicate bids, so its green means the bug was found. Say so to anyone who runs it.
+
+:::
+
+:::info
+
+**Why catch up from a copy.** Week 3 starts from a working Part 2 and a failing war. A copy that works, checked in the browser, is worth more today than half a build of your own.
+
+:::
+
+<a id="p2-c037"></a>
+
+### 7.2 Extend: one more end-to-end test of your own
+
+:::success
+
+**Learner activity.** For anyone whose war has run. Choose one rule you proved by hand in Lab 3, and ask Codex for a headed Playwright test of it. Read the test before you run it. For a harder one, ask for the stronger test from 5.3, that every accepted bid is at least $1 more than the bid saved just before it. That one was not run here.
+
+```text
+Write one more headed Playwright test, in Chrome, for this rule. A seller cannot bid on their own auction. Use two browser contexts, the seller and one bidder. Do not change the app.
+```
+
+<details>
+<summary><b>Expected result</b></summary>
+
+In the run, in the Codex app, Codex worked for about two minutes. It added `e2e/seller-cannot-bid.spec.ts` and the npm script `test:seller-cannot-bid`, ran it in two Chrome windows side by side, and the test passed. Its first try stopped before bidding, and Codex fixed the test itself. Its summary, in the app.
+
+<img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/258/265/original/7-2-app-result.png?1796641315">
+
+</details>
+
+**Acceptance check.** Your file and script names will be Codex's own. Run the test yourself in the Terminal app with `npm run` and the script's name, from `~/codex-course/workshop/part-2-create-auction-and-bid`. It passes, and you can point at the line that checks the rule.
+
+**If it goes wrong.** Codex changes the app to make the test pass. Say no, and ask it to change only the test.
+
+:::
+
+<a id="p2-c038"></a>
+
+## <span style="color: skyblue;">Homework and next session</span>
+
+**Optional.** Write one more end-to-end test of your own, as in 7.2, for a different rule.
+
+
+## <span style="color: skyblue;">References</span>
+
+- <span style="background-color: blue;">[The course repo](https://github.com/schneidenbach/master-dot-dev-codex-course-live)</span>: The reference Part 2 and its bidding-war test, used for catch-up in 7.1. (checked 2026-12-07)
+- <span style="background-color: blue;">[Codex, build skills](https://learn.chatgpt.com/docs/build-skills)</span>: Skills load when a prompt names them, used in 1.1. (checked 2026-12-07)
+- <span style="background-color: blue;">[Codex permission modes](https://learn.chatgpt.com/docs/permission-modes)</span>: Approve for me keeps the workspace-write sandbox and sends each request outside it to a reviewer, which allowed the install and the Chrome run in 4.3. (checked 2026-12-07)
+- <span style="background-color: blue;">[Playwright, browsers](https://playwright.dev/docs/browsers)</span>: The `chrome` channel runs the Google Chrome already on the laptop, for the headed runs in 4.3, 5.1 and 7.2. (checked 2026-12-07)
+- <span style="background-color: blue;">[Playwright, test.fail()](https://playwright.dev/docs/api/class-test#test-fail)</span>: A test marked as should fail runs and must fail, which is how teams keep a known bug's test on a green main branch, in 6.2. (checked 2026-12-08, in the notes of Playwright 1.62.1, the version Codex installed in the run, and of 1.65.2)
+- <span style="background-color: blue;">[PostgreSQL, transaction isolation](https://www.postgresql.org/docs/current/transaction-iso.html)</span>: At the default Read Committed level, a `SELECT` without `FOR UPDATE` sees only data committed before it began, so two requests inside `BEGIN` can read the same price, in 4.1. (checked 2026-12-07)
+- <span style="background-color: blue;">[PortSwigger, race conditions](https://portswigger.net/web-security/race-conditions)</span>: Real attacks that use the read, check, save gap, in 6.2. (checked 2026-12-07)
