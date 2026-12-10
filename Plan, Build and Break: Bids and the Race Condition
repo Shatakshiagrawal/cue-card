@@ -2635,7 +2635,7 @@ In 3.3 the instructor sent one bid with half a cent straight to the API, with no
 
 :::warning
 
-<span style="background-color: red; color:white"> Optional. Post the command lines below in the chat for learners whose war has run and is committed. Each Codex run names the bid's fields its own way, so a learner whose route takes `amountCents` changes the field, as in the note in 3.3.
+<span style="background-color: red; color:white">**[Instructor Note]**</span> Optional. Post the command lines below in the chat for learners whose war has run and is committed. Each Codex run names the bid's fields its own way, so a learner whose route takes `amountCents` changes the field, as in the note in 3.3.
 
 :::
 
@@ -2699,6 +2699,8 @@ The run's four replies, in order. 404 means "not found", here the auction. Befor
 :::info
 
 **Why try to break your own API.** The page only ever sends bids that look right, so clicking through the page never tests the server's own checks. Sending what the page never sends is how you find out whether the server checks it. Each refusal here came from the server, with no page in front of it.
+
+:::
 
 ## <span style="color: skyblue;">Homework and next session</span>
 
