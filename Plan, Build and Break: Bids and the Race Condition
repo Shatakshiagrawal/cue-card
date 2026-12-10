@@ -126,6 +126,17 @@ Total time 90 minutes.
 
 **Fallbacks.** Every visual on this part works offline. If Part 1 will not start, read its files from the captures in 3.1. If the Zod or Playwright demo fails, show the captured output under it.
 
+**If something goes wrong before class.**
+
+- **`npm start` stops with `Error: Port 5101 is already in use`.** Another Part 1 is still running, often the rehearsal copy from step 1 or a window left open since Day 0. Part 1 always takes port 5101 for the page and 3101 for the API, and it stops instead of moving to another port. Stop the other copy, so the page on screen is the folder you teach from. Find the Terminal window of the other one and press `Ctrl+C` there. If you cannot find it, ask the Mac which program holds the port.
+
+  ```bash
+  lsof -nP -iTCP:5101 -sTCP:LISTEN
+  ```
+
+  `lsof` prints one row, `node` with its number in the `PID` column, such as 74477, and `TCP [::1]:5101 (LISTEN)`. Stop it with `kill` and your own number, such as `kill 74477`. Run the `lsof` line again and it prints nothing. The API on 3101 stops with it, because `npm start` stops both when one of them ends. Then run `npm start` again.
+- **The same in the Solve part.** Part 2 uses 5102 and 3102, so the message there names 5102. If Codex started Part 2 in the folder you teach from, leave it running, as 2.2 says. If it is another copy, such as the rehearsal one, stop it the same way, with 5102 in the `lsof` line.
+
 ---
 title: 1. What the week taught
 description: Revision of the week covering evals, model judges, unit/E2E tests, sandbox, secrets, and personal data.
@@ -282,16 +293,19 @@ Part 1 shows six auctions. Before Part 2 can save bids, find out where those six
 
 :::success
 
-<span style="background-color: red;"> **[Note to Instructor]:** </span> Open Part 1 in VS Code with `code ~/codex-course/workshop/part-1-foundation`.
+<span style="background-color: red;"> **[Instructor Demo]:** </span> Open Part 1 in VS Code with `code ~/codex-course/workshop/part-1-foundation`.
 
 
 <span style="color: green;">**Step 1:**</span> Where the auctions are. Open `web/src/catalog.ts`. The six auctions are typed out by hand, in the web page's own code. Point at the type at the top, the fields every auction has, as in the first picture.
 
    <img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/258/363/original/3-1-catalog.png?1796658057">
+
 <span style="color: green;">**Step 2:**</span> What the server asks the database. Open `server/src/app.ts`. The server has one route, `GET /api/health`, at line 14 in the second picture. It sends the database `SELECT 1`, which only checks that the database answers. It never reads an auction.
 
    <img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/258/362/original/3-1-app-ts.png?1796658053">
+
 <span style="color: green;">**Step 3:**</span> Where new tables would come from. On the left of the same picture, open `server/migrations/`. Files that create tables go in this folder, and 3.3 shows how they run. It holds only `.gitkeep`, an empty file that keeps the folder in git. So Part 1 has never made a table of its own.
+
 <span style="color: green;">**Step 4:**</span> Check that the database is running. In a terminal, call the health route with `curl -s`, as in Class 4.
 
    ```bash
@@ -465,7 +479,7 @@ Two libraries do this work. **Fastify** is the library Part 1's server is built 
 
 :::success
 
-<span style="background-color: red;"> **[Note to Instructor]:** </span> In `~/codex-course/zod-demo`, the folder you made in step 3 of [Instructor preparation](#c004), open `bid-check.mjs` and read it with the room. Then run it.
+<span style="background-color: red;"> **[Instructor Demo]:** </span> In `~/codex-course/zod-demo`, the folder you made in step 3 of [Instructor preparation](#c004), open `bid-check.mjs` and read it with the room. Then run it.
 
 ```js
 import Fastify from 'fastify';
@@ -661,7 +675,7 @@ playwright-demo/
   node_modules/            made by npm
 ```
 
-### Steps to be formatted
+
 <span style="color: green;">**Step 1:**</span> In VS Code, open `tests/catalog.spec.ts`. This is the test. It checks one thing, that Part 1's home page shows six auctions.
 
    ```ts
@@ -912,7 +926,7 @@ The four rules say what Codex may do on your laptop. The readiness check says wh
 
 <span style="background-color: red;"> **[Learner activity]:** </span> On your own laptop, check each line, and raise a hand at the first one that fails. The instructor notes your name and the line.
 
-### Steps to be formatted
+
 <span style="color: green;">**Step 1:**</span> Docker Desktop is running, and this prints a version number in the Terminal app.
 
    ```bash
@@ -945,6 +959,7 @@ The four rules say what Codex may do on your laptop. The readiness check says wh
    <img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/258/837/original/6-2-skills-pick.png?1796806005">
 
    <img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/258/261/original/6-2-skills-agents.png?1796641303">
+
 <span style="color: green;">**Step 4:**</span> In Codex, type `$grill` in the message box and do not send it. Skills are listed under `$`, not `/`. Three skills appear, Grill Me, Grilling and Grill with Docs, each marked Local file. The picture shows each twice, because the run's project also had its own copy, marked Project. Delete the text.
 
    <img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/258/272/original/6-2-grill-skills.png?1796643423">
@@ -1007,14 +1022,16 @@ card_type: cue_card
 
 ## <span style="color: skyblue;">References</span>
 
-- <span style="background-color: Blue;">[The course repo](https://github.com/schneidenbach/master-dot-dev-codex-course-live)</span>. Part 1's files and the root `AGENTS.md` rules on validating inputs and running Playwright headed, in sections 3 and 4. (checked 2026-12-07)
-- <span style="background-color: Blue;">[PostgreSQL, numeric types](https://www.postgresql.org/docs/current/datatype-numeric.html)</span>. Floating-point types are inexact, use `numeric` for money, and the range of `integer`, in 3.4. (checked 2026-12-07)
-- <span style="background-color: Blue;">[MDN, Number](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number)</span>. JavaScript numbers are 64-bit binary floating point and arithmetic is subject to rounding, in 3.4. (checked 2026-12-07)
-- <span style="background-color: Blue;">[Zod, basics](https://zod.dev/basics)</span> and <span style="background-color: Blue;">[API](https://zod.dev/api)</span>. `safeParse` and `z.int()` with `.positive()`, in 3.5. (checked 2026-12-07)
-- <span style="background-color: Blue;">[Fastify, routes](https://fastify.dev/docs/latest/Reference/Routes/)</span>. A route is a method, a path and a handler function, in 3.5. (checked 2026-12-07)
-- <span style="background-color: Blue;">[PortSwigger, race conditions](https://portswigger.net/web-security/race-conditions)</span>. The race window and limit overruns such as redeeming a gift card more than once, in 4.1. (checked 2026-12-07)
-- <span style="background-color: Blue;">[Playwright, running tests](https://playwright.dev/docs/running-tests)</span> and <span style="background-color: Blue;">[browsers](https://playwright.dev/docs/browsers)</span>. Headless by default, `--headed`, and the `chrome` channel for the Chrome on the laptop, in 4.3. (checked 2026-12-07)
-- <span style="background-color: Blue;">[Codex, build skills](https://learn.chatgpt.com/docs/build-skills)</span>. Where Codex looks for skills and how they load, in 5.1 and 6.2. (checked 2026-12-07)
+- [Vite, server options](https://vite.dev/config/server-options). With `server.strictPort` set to true, Vite exits if the port is already in use instead of trying the next port, which is why Part 1 stops on a busy 5101, in Instructor preparation. (checked 2026-12-10)
+- lsof's own manual, `man lsof` on macOS. `-iTCP:5101 -sTCP:LISTEN` lists the program listening on that port, and `-n` and `-P` show numbers instead of names, in Instructor preparation. (checked 2026-12-10)
+- [The course repo](https://github.com/schneidenbach/master-dot-dev-codex-course-live). Part 1's files and the root `AGENTS.md` rules on validating inputs and running Playwright headed, in sections 3 and 4. (checked 2026-12-07)
+- [PostgreSQL, numeric types](https://www.postgresql.org/docs/current/datatype-numeric.html). Floating-point types are inexact, use `numeric` for money, and the range of `integer`, in 3.4. (checked 2026-12-07)
+- [MDN, Number](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number). JavaScript numbers are 64-bit binary floating point and arithmetic is subject to rounding, in 3.4. (checked 2026-12-07)
+- [Zod, basics](https://zod.dev/basics) and [API](https://zod.dev/api). `safeParse` and `z.int()` with `.positive()`, in 3.5. (checked 2026-12-07)
+- [Fastify, routes](https://fastify.dev/docs/latest/Reference/Routes/). A route is a method, a path and a handler function, in 3.5. (checked 2026-12-07)
+- [PortSwigger, race conditions](https://portswigger.net/web-security/race-conditions). The race window and limit overruns such as redeeming a gift card more than once, in 4.1. (checked 2026-12-07)
+- [Playwright, running tests](https://playwright.dev/docs/running-tests) and [browsers](https://playwright.dev/docs/browsers). Headless by default, `--headed`, and the `chrome` channel for the Chrome on the laptop, in 4.3. (checked 2026-12-07)
+- [Codex, build skills](https://learn.chatgpt.com/docs/build-skills). Where Codex looks for skills and how they load, in 5.1 and 6.2. (checked 2026-12-07)
 
 ---
 title: Plan, Build and Break Bids and the Race Condition Solve
@@ -1085,7 +1102,7 @@ Total time 270 minutes.
 
 **Fallbacks.** If a learner's Codex cannot reach the model, they watch your screen for that lab and catch up from the reference copy in section 7. An error with 402 in it means the learner's monthly key limit is used up. Tell the program team. If Docker will not start, Labs 2 to 5 cannot run, so fix Docker first. Every expected result on this page comes from a real run, so a stuck learner can still compare.
 
-**Core and Extend.** Labs 1 to 5 and the debrief are Core. 7.2 is the Extend.
+**Core and Extend.** Labs 1 to 5 and the debrief are Core. 7.2, 7.3 and 7.4 are optional Extends, only for anyone whose war has run. Nobody needs them for Week 3.
 
 ---
 title:  Lab 1 Codex asks and you decide
@@ -1104,9 +1121,18 @@ The morning ended with the plan ready and the laptop checked. Now Codex reads Pa
 
 :::warning
 
-<span style="background-color: red;"> **[Note to Instructor]:** </span> Post each prompt in the chat when you show its step, and send it in your own chat at the same moment. The run behind this page asked seventeen questions in two rounds, nine and then eight. Learners will get a different number, worded differently. Tell them to match each one by topic. A second run, in the Codex app, gave the pictures and the example in 1.3. It asked nine and then nine. A third run, in the app on a ChatGPT sign-in, gave the pictures in 1.2. A fourth run, in the app on the same sign-in on 2026-12-08, gave the picture in 1.4.
+<span style="background-color: red;"> **[Note to Instructor]:** </span> Post each prompt in the chat when you show its step, and send it in your own chat at the same moment. The run behind this page asked seventeen questions in two rounds, nine and then eight. Learners will get a different number, worded differently. Tell them to match each one by topic. A second run, in the Codex app, gave the pictures and the example in 1.3. It asked nine and then nine. A third run, in the app on a ChatGPT sign-in, gave the pictures in 1.2. A fourth run, in the app on the same sign-in on 2026-12-08, gave the picture in 1.4. Before 1.1, show the picture below and read it from the left.
 
 :::
+
+Here is what Lab 1 touches. Codex reads Part 1, asks you about Part 2, and writes your answers into one file.
+
+<img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/259/083/original/a1_lab1_grill.png?1796883376">
+
+You answer, and Codex asks and writes. Part 1 is only read. At the end of the lab the one new file is `GRILL.md` in the Part 2 folder. The page, the API and the database are not in the picture yet, because nothing is built until Lab 2.
+
+<a id="p2-c006"></a>
+
 
 ## <span style="color: skyblue;">Start the grill</span>
 
@@ -1398,6 +1424,18 @@ Your approval builds nothing. Lab 2 asks Codex for slice 1, Codex builds it and 
 
 This lab builds and checks slice 1 of three, the auctions from the database and the user switcher. Posting and bids come in Lab 3.
 
+:::warning
+
+**Instructor note.** Before 2.1, show the picture below and read it from the Chrome tab to the database. Then point at the line under it, the order the room checks slice 1 in.
+
+:::
+
+Here is slice 1 from a Chrome tab to the database, with the ports and names from the run. Your Codex may name the routes and the migration file differently.
+
+<img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/259/084/original/a2_lab2_slice1.png?1796883379">
+
+A Chrome tab shows the page at `localhost:5102`. The page asks the API at `localhost:3102` for the users and the auctions, and the API reads them from two tables in the database `auction_part_2`. The bids table is dashed, because slice 3 adds it. Part 2 has its own ports and its own database, so it runs next to Part 1 without touching it.
+
 <a id="p2-c012"></a>
 
 ### Ask for slice 1, then read its summary and the diff
@@ -1675,9 +1713,15 @@ This lab builds slice 2, posting an auction, then slice 3, bids and the bid hist
 
 :::warning
 
-<span style="background-color: red;"> **[Note to Instructor]:** </span> Learners build and check slices 2 and 3 on their own, with the same checks as slice 1. Send the same prompts in your own chat, so your Part 2 is ready for the demos in 3.3 and Lab 4. Walk the room and help. Show only what is new, the two-tab check and the half-cent bid in 3.3.
+<span style="background-color: red;"> **[Note to Instructor]:** </span> Learners build and check slices 2 and 3 on their own, with the same checks as slice 1. Send the same prompts in your own chat, so your Part 2 is ready for the demos in 3.3 and Lab 4. Walk the room and help. Show only what is new, the two-tab check and the half-cent bid in 3.3. Before 3.1, show the picture below and point at what is new since Lab 2's picture.
 
 :::
+
+Here is what slices 2 and 3 add to the picture from Lab 2.
+
+<img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/259/097/original/a3_lab3_post_and_bid.png?1796884180">
+
+Two tabs now act as two people, a seller and a bidder. The page gains a form to post an auction, a bid box and the bid history. The API gains two routes that save, one for auctions and one for bids, and the bid route runs its Zod check before the $1 rule. The database gains the bids table. The box at the bottom is the half-cent bid in 3.3, sent with `curl` straight to the API with no page. What the API does with it is for 3.3 to show.
 
 <a id="p2-c018"></a>
 
@@ -1944,6 +1988,18 @@ Part 2 works, and every rule held. But every check so far, Codex's tests and you
 
 <span style="color: violet;">**The question:**</span> Where is the gap in your own bid route, and what do you ask Codex for before it touches it?
 
+:::warning
+
+**Instructor note.** Before 4.1, show the picture below. Point at the red box, then at the test, and say the route stays as it is today.
+
+:::
+
+Here is what Lab 4 looks at, and the one thing it adds.
+
+<img src = "https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/259/086/original/a4_lab4_gap.png?1796883384">
+
+The bid route runs three steps for every bid. It reads the current price, checks the bid is at least $1 more, then saves it. The red box is the gap from the morning, between the read and the save. In a new chat Codex reads `GRILL.md`, `AGENTS.md` and the code, and writes the bidding-war test with an npm script to run it. The route does not change, and nobody runs the test until Lab 5.
+
 <a id="p2-c023"></a>
 
 ### 4.1 Find read, check, save in your route
@@ -2139,6 +2195,18 @@ card_type: cue_card
 
 <span style="color: violet;">**The question:**</span> What happens when four people bid on one auction at the same moment?
 
+:::warning
+
+**Instructor note.** Before 5.1, show the picture below, before anyone runs the war.
+
+:::
+
+Here is what happens when the war runs.
+
+<img src = "https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/259/087/original/a5_lab5_war.png?1796883386">
+
+One npm command starts Playwright, and Playwright opens four Chrome windows. Window 1 is the seller and posts the auction. Windows 2, 3 and 4 are bidders, and their bids reach the same bid route at the same moments. Every saved bid becomes a row in the bids table. At the end the test reads those rows and applies its pass rule, and it fails when two saved bids share one amount.
+
 <a id="p2-c028"></a>
 
 ### 5.1 Run the war yourself
@@ -2307,7 +2375,7 @@ The run's bid history, newest first. Three bidders at $104 in the same second, a
 
 The bid history shows $101, then $101.50, only 50 cents more, which breaks the $1 rule. The two amounts are different, so the test does not notice.
 
-So a stronger test checks each accepted bid against the bid saved just before it. Each must be at least $1 more. You can try this stronger test in [section 7.2](#p2-c037), the Extend at the end of the day.
+So a stronger test checks each accepted bid against the bid saved just before it. Each must be at least $1 more. You can try this stronger test in [section 7.3](#p2-c038), an optional Extend at the end of the day.
 
 :::warning
 
@@ -2399,7 +2467,7 @@ card_type: cue_card
 
 :::warning
 
-<span style="background-color: red;"> **[Note to Instructor]:** </span> Help anyone behind first. The order that matters most is Part 2 committed with bids working, then the bidding-war test.
+<span style="background-color: red;"> **[Note to Instructor]:** </span> Help anyone behind first. The order that matters most is Part 2 committed with bids working, then the bidding-war test. 7.2, 7.3 and 7.4 are optional Extends, only for learners whose war has run and is committed. Nobody needs them for Week 3, so never hold the room back for them.
 
 :::
 
@@ -2448,11 +2516,11 @@ Part 2 at `http://localhost:5102`, with a Sell link, bids and a bid history.
 
 <a id="p2-c037"></a>
 
-### 7.2 Extend: one more end-to-end test of your own
+### 7.2 Optional Extend: one more end-to-end test of your own
 
 :::success
 
-**Learner activity.** For anyone whose war has run. Choose one rule you proved by hand in Lab 3, and ask Codex for a headed Playwright test of it. Read the test before you run it. For a harder one, ask for the stronger test from 5.3, that every accepted bid is at least $1 more than the bid saved just before it. That one was not run here.
+**Learner activity.** Optional, for anyone whose war has run. Choose one rule you proved by hand in Lab 3, and ask Codex for a headed Playwright test of it. Read the test before you run it.
 
 ```text
 Write one more headed Playwright test, in Chrome, for this rule. A seller cannot bid on their own auction. Use two browser contexts, the seller and one bidder. Do not change the app.
@@ -2463,7 +2531,7 @@ Write one more headed Playwright test, in Chrome, for this rule. A seller cannot
 
 In the run, in the Codex app, Codex worked for about two minutes. It added `e2e/seller-cannot-bid.spec.ts` and the npm script `test:seller-cannot-bid`, ran it in two Chrome windows side by side, and the test passed. Its first try stopped before bidding, and Codex fixed the test itself. Its summary, in the app.
 
-<img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/258/265/original/7-2-app-result.png?1796641315">
+<img src = "https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/258/265/original/7-2-app-result.png?1796641315">
 
 </details>
 
@@ -2475,6 +2543,159 @@ In the run, in the Codex app, Codex worked for about two minutes. It added `e2e/
 
 <a id="p2-c038"></a>
 
+### 7.3 Optional Extend: a stronger test, bids less than $1 apart
+
+Lab 5's war fails only when two saved bids share an amount. 5.3 showed a race it cannot see, two bids $1.00 and $1.50 above the same old price. This Extend asks Codex for a test that checks every saved bid against the bid saved just before it.
+
+:::warning
+
+<span style="background-color: red; color:white"> **[Note to Instructor]:** </span> Optional. Post the prompt, then the run and commit commands below, in the chat, only for learners whose war has run and is committed. The new test opens four Chrome windows, like the war, and closes them at the end.
+
+:::
+
+:::success
+
+**Learner activity.** Optional, for anyone whose war has run and is committed. Start a new chat in the `workshop` project in Codex, and send this. It asks for the bids from the end of Lab 5, different amounts above the same old price at the same moment.
+
+```text
+Write a second headed Playwright test in part 2, in Google Chrome, called the close bids war. Window 1 is the seller and posts an auction that ends in 20 seconds. Windows 2, 3 and 4 are three other users. At the same moments, they bid different amounts, $1, $1.50 and $2 above the price each one sees. The pass rule is that every accepted bid on that auction is at least $1 more than the accepted bid saved just before it, so the test must fail while the race is there. Add an npm script to run it. Do not change the app or the bidding war test. Do not run the new test. I will run it myself.
+```
+
+1. When Codex stops, read the new test before you run it. Find the pass rule near its end. It must read the saved bids in the order they were saved and compare each one with the bid before it. In the run it reads them by `id`, the order they were saved in, and keeps every pair where the step up is less than 100 cents.
+
+   ```ts
+   const { rows: savedBids } = await db.query<{ id: number; amount_cents: number }>(`
+     SELECT id, amount_cents FROM bids WHERE auction_slug = $1 ORDER BY id
+   `, [slug]);
+   expect(savedBids).toHaveLength(acceptedCount);
+   const violations = savedBids.slice(1).flatMap((bid, index) => {
+     const previous = savedBids[index];
+     const increaseCents = bid.amount_cents - previous.amount_cents;
+     return increaseCents < 100 ? [{ previous, bid, increaseCents }] : [];
+   });
+   expect(violations, 'Every accepted bid must be at least $1 above the previous saved bid').toEqual([]);
+   ```
+2. Part 2 must be running. In a second Terminal window, run the script Codex added. Its name is in Codex's reply. In the run it was `test:close-bids-war`.
+
+   ```bash
+   cd ~/codex-course/workshop/part-2-create-auction-and-bid && npm run test:close-bids-war
+   ```
+3. Keep your hands off the mouse while the four windows bid. Then commit the test, with the reason in the message.
+
+   ```bash
+   cd ~/codex-course/workshop && git add -A && git commit -m 'Extend: close bids war test fails on bids less than $1 apart'
+   ```
+
+<details>
+<summary><b>Expected result</b></summary>
+
+In the run, Codex worked for about a minute. It added `e2e/close-bids-war.spec.ts` and the npm script `test:close-bids-war`, left the app and the bidding-war test alone, and did not run the new test. It ran only its type check and the web page's tests. Its reply is in the quote below. Run by hand, the test failed, as in the output after the quote, cut. All 21 bids were accepted, three in every round, and 11 of the 20 steps from one saved bid to the next broke the $1 rule. Four were only 50 cents up, and seven went down, such as $101.00 saved after $102.00.
+
+> Added **The Close Bids War** in `part-2-create-auction-and-bid/e2e/close-bids-war.spec.ts:74`. Four tiled Google Chrome windows show a seller posting a 20-second auction and three bidders simultaneously offering $1, $1.50, and $2 above their displayed prices. The test fails if any saved bid after the first is less than $1 above the previous saved bid, even when all amounts are different.
+>
+> With Part 2 running, run `npm run test:close-bids-war` from `part-2-create-auction-and-bid`. The app and original bidding war test are unchanged.
+>
+> I did not run the new test. Type-checking and web tests passed; sandbox permissions blocked Docker and PostgreSQL access for the server tests.
+
+```text
+$101.00 accepted · $101.50 accepted · $102.00 accepted
+$103.00 accepted · $103.50 accepted · $104.00 accepted
+...
+$113.00 accepted · $113.50 accepted · $114.00 accepted
+...
+    Error: Every accepted bid must be at least $1 above the previous saved bid
+...
+  1 failed
+    e2e/close-bids-war.spec.ts:74:5 › the close bids war
+```
+
+</details>
+
+**Acceptance check.** The test fails, and its error lists bids less than $1 above the bid saved before them. No amount in the output repeats, so Lab 5's pass rule would have seen nothing wrong. `git log --oneline -1` shows your commit, and the bid route is not in it.
+
+**If it goes wrong.** Codex changes the bid route. Say `Undo your change to the bid route. Change only the test.` The test stops before any bid, with a timeout or a locator error. That is the test, not the race, so paste the error into the same chat, as when the war's own test was wrong in Lab 5, and end with `Fix the test, not the bid route.` The test passes. Read its pass rule again. If it sorts the bids by amount, the race is hidden, so ask Codex `Compare each saved bid with the bid saved just before it, ordered by id.`
+
+:::
+
+:::info
+
+**Why a stronger pass rule finds more.** A test finds only what its pass rule checks. Lab 5's rule asks whether two amounts repeat. This rule asks the $1 rule's own question about every pair of bids in the order they were saved, so it catches the repeats and the bids that are close but different. Week 3's fix has to make both tests pass.
+
+:::
+
+<a id="p2-c039"></a>
+
+### 7.4 Optional Extend: send bad bids to the API yourself
+
+In 3.3 the instructor sent one bid with half a cent straight to the API, with no page. Here you send four more bad bids yourself, and say what the API will answer before each one.
+
+:::warning
+
+<span style="background-color: red; color:white"> Optional. Post the command lines below in the chat for learners whose war has run and is committed. Each Codex run names the bid's fields its own way, so a learner whose route takes `amountCents` changes the field, as in the note in 3.3.
+
+:::
+
+:::success
+
+**Learner activity.** Optional, for anyone whose war has run and is committed, with Part 2 running. In the Terminal app.
+
+1. Copy your auction's id from tab 1's address, the long code after `/items/`. Keep it in a variable named `AUCTION` by running this line with your id in place of the run's.
+
+   ```bash
+   AUCTION=72810997-c480-4303-b8e4-e3a70de3ad1a
+   ```
+2. Send the four bids below one at a time, in the same window. Before each one, say what the API will answer and why. `-w` prints the status code on its own line after the reply. Set `bidderId` to any user from 1 to 10 who is not the seller of that auction.
+
+   - A negative amount.
+
+     ```bash
+     curl -s -w '\n%{http_code}\n' -X POST localhost:3102/api/auctions/$AUCTION/bids -H "content-type: application/json" -d '{"bidderId":3,"amount":"-5"}'
+     ```
+   - No amount at all.
+
+     ```bash
+     curl -s -w '\n%{http_code}\n' -X POST localhost:3102/api/auctions/$AUCTION/bids -H "content-type: application/json" -d '{"bidderId":3}'
+     ```
+   - A bidder who does not exist. Part 2 has ten users, so 99 is nobody.
+
+     ```bash
+     curl -s -w '\n%{http_code}\n' -X POST localhost:3102/api/auctions/$AUCTION/bids -H "content-type: application/json" -d '{"bidderId":99,"amount":"30000"}'
+     ```
+   - An auction that does not exist.
+
+     ```bash
+     curl -s -w '\n%{http_code}\n' -X POST localhost:3102/api/auctions/no-such-auction/bids -H "content-type: application/json" -d '{"bidderId":3,"amount":"30000"}'
+     ```
+3. Reload tab 1 and look at the bid history.
+
+<details>
+<summary><b>Expected result</b></summary>
+
+The run's four replies, in order. 404 means "not found", here the auction. Before and after, the auction's bid history held the same one bid of $20,001.
+
+```text
+{"error":"Enter a bid amount in USD with up to two decimal places."}
+400
+{"error":"Invalid input: expected string, received undefined"}
+400
+{"error":"That bidder is unavailable. Switch users and try again."}
+400
+{"error":"Auction not found."}
+404
+```
+
+</details>
+
+**Acceptance check.** Every reply is an error with status 400 or 404, and tab 1's bid history is the same after the reload. For each one you said the answer before you saw it, and you can say what refused it, the Zod check, the users table or the auctions table.
+
+**If it goes wrong.** The status line says `000`, so nothing answered and Part 2 is not running. Start it as in Lab 2. The first three replies say `Auction not found.`, so `AUCTION` is empty. A variable lives only in the window where you set it, so run step 1 again in the same window. A reply says the API requires `amountCents`, so your route takes whole cents as a number. Send `"amountCents":-500` in place of `"amount":"-5"`, and `"amountCents":3000000` in place of `"amount":"30000"`, or ask Codex `Which JSON fields does the bid route take?` A bad bid is accepted with 201. You found a hole in your own route. Do not fix it today. Write it in your notes for Week 3 and show the instructor.
+
+:::
+
+:::info
+
+**Why try to break your own API.** The page only ever sends bids that look right, so clicking through the page never tests the server's own checks. Sending what the page never sends is how you find out whether the server checks it. Each refusal here came from the server, with no page in front of it.
+
 ## <span style="color: skyblue;">Homework and next session</span>
 
 **Optional.** Write one more end-to-end test of your own, as in 7.2, for a different rule.
@@ -2482,10 +2703,11 @@ In the run, in the Codex app, Codex worked for about two minutes. It added `e2e/
 
 ## <span style="color: skyblue;">References</span>
 
-- <span style="background-color: blue;">[The course repo](https://github.com/schneidenbach/master-dot-dev-codex-course-live)</span>: The reference Part 2 and its bidding-war test, used for catch-up in 7.1. (checked 2026-12-07)
-- <span style="background-color: blue;">[Codex, build skills](https://learn.chatgpt.com/docs/build-skills)</span>: Skills load when a prompt names them, used in 1.1. (checked 2026-12-07)
-- <span style="background-color: blue;">[Codex permission modes](https://learn.chatgpt.com/docs/permission-modes)</span>: Approve for me keeps the workspace-write sandbox and sends each request outside it to a reviewer, which allowed the install and the Chrome run in 4.3. (checked 2026-12-07)
-- <span style="background-color: blue;">[Playwright, browsers](https://playwright.dev/docs/browsers)</span>: The `chrome` channel runs the Google Chrome already on the laptop, for the headed runs in 4.3, 5.1 and 7.2. (checked 2026-12-07)
-- <span style="background-color: blue;">[Playwright, test.fail()](https://playwright.dev/docs/api/class-test#test-fail)</span>: A test marked as should fail runs and must fail, which is how teams keep a known bug's test on a green main branch, in 6.2. (checked 2026-12-08, in the notes of Playwright 1.62.1, the version Codex installed in the run, and of 1.65.2)
-- <span style="background-color: blue;">[PostgreSQL, transaction isolation](https://www.postgresql.org/docs/current/transaction-iso.html)</span>: At the default Read Committed level, a `SELECT` without `FOR UPDATE` sees only data committed before it began, so two requests inside `BEGIN` can read the same price, in 4.1. (checked 2026-12-07)
-- <span style="background-color: blue;">[PortSwigger, race conditions](https://portswigger.net/web-security/race-conditions)</span>: Real attacks that use the read, check, save gap, in 6.2. (checked 2026-12-07)
+- [The course repo](https://github.com/schneidenbach/master-dot-dev-codex-course-live). The reference Part 2 and its bidding-war test, used for catch-up in 7.1. (checked 2026-12-07)
+- [Codex, build skills](https://learn.chatgpt.com/docs/build-skills). Skills load when a prompt names them, used in 1.1. (checked 2026-12-07)
+- [Codex permission modes](https://learn.chatgpt.com/docs/permission-modes). Approve for me keeps the workspace-write sandbox and sends each request outside it to a reviewer, which allowed the install and the Chrome run in 4.3. (checked 2026-12-07)
+- [Playwright, browsers](https://playwright.dev/docs/browsers). The `chrome` channel runs the Google Chrome already on the laptop, for the headed runs in 4.3, 5.1, 7.2 and 7.3. (checked 2026-12-10)
+- [curl, the manual](https://curl.se/docs/manpage.html). `-w` with `%{http_code}` prints the status code after the reply, for the bad bids in 7.4. (checked 2026-12-10, in `man curl` for curl 8.7.1 on macOS)
+- [Playwright, test.fail()](https://playwright.dev/docs/api/class-test#test-fail). A test marked as should fail runs and must fail, which is how teams keep a known bug's test on a green main branch, in 6.2. (checked 2026-12-08, in the notes of Playwright 1.62.1, the version Codex installed in the run, and of 1.65.2)
+- [PostgreSQL, transaction isolation](https://www.postgresql.org/docs/current/transaction-iso.html). At the default Read Committed level, a `SELECT` without `FOR UPDATE` sees only data committed before it began, so two requests inside `BEGIN` can read the same price, in 4.1. (checked 2026-12-07)
+- [PortSwigger, race conditions](https://portswigger.net/web-security/race-conditions). Real attacks that use the read, check, save gap, in 6.2. (checked 2026-12-07)
