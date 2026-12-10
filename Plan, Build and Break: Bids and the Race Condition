@@ -963,11 +963,15 @@ The four rules say what Codex may do on your laptop. The readiness check says wh
 <span style="color: green;">**Step 4:**</span> In Codex, type `$grill` in the message box and do not send it. Skills are listed under `$`, not `/`. Three skills appear, Grill Me, Grilling and Grill with Docs, each marked Local file. The picture shows each twice, because the run's project also had its own copy, marked Project. Delete the text.
 
    <img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/258/272/original/6-2-grill-skills.png?1796643423">
+
 <span style="color: green;">**Step 5:**</span> The approval button shows Approve for me, and the model button shows `OpenAI: GPT-6.2 Sol` with Medium.
+
 <span style="color: green;">**Step 6:**</span> Google Chrome opens.
+
 <span style="color: green;">**Step 7:**</span> In Codex, under **Projects**, you see `workshop`. The picture shows the bar under the message box in a new chat in `workshop`, with the project, Approve for me and the model, for steps 5 and 7.
 
    <img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/258/280/original/1-new-chat-workshop.png?1796643578">
+
 <span style="color: green;">**Step 8:**</span> Part 2's folder is empty and the workshop has nothing uncommitted. Run this in a new Terminal window. The first command prints nothing, or only `.gitkeep`. The second prints nothing, or only  `M part-1-foundation/package-lock.json`, which npm changed when it installed Part 1's packages. That line is fine, and it goes into slice 1's commit.
 
    ```bash
